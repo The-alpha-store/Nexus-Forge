@@ -26,6 +26,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
@@ -251,7 +255,12 @@ private fun NexusForgeApp(viewModel: AppViewModel) {
             topBar = {
                 TopAppBar(
                     title = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            Modifier.clip(RoundedCornerShape(10.dp)).then(
+                                if (state.currentTab == AppTab.CHAT) Modifier.clickable { viewModel.openProjectPicker() } else Modifier
+                            ),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             NexusMark(size = 28.dp)
                             Column {
                                 Text(
@@ -259,10 +268,13 @@ private fun NexusForgeApp(viewModel: AppViewModel) {
                                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold
                                 )
                                 if (state.currentTab == AppTab.CHAT) {
-                                    Text(
-                                        state.activeProject?.name ?: "No project",
-                                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            state.activeProject?.name ?: "Pick a project",
+                                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
+                                        )
+                                        Icon(Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                                    }
                                 }
                             }
                         }
@@ -278,16 +290,6 @@ private fun NexusForgeApp(viewModel: AppViewModel) {
                     ),
                     actions = {
                         if (state.currentTab == AppTab.CHAT) {
-                            // The model chip: change models without leaving the conversation.
-                            activeProfile?.let { profile ->
-                                AssistChip(
-                                    onClick = viewModel::openProviderPicker,
-                                    label = { Text(profile.model, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp)) },
-                                    leadingIcon = {
-                                        Box(Modifier.size(8.dp).background(if (isProviderReady) SuccessGreen else MaterialTheme.colorScheme.primary, CircleShape))
-                                    }
-                                )
-                            } ?: AssistChip(onClick = viewModel::openProviderPicker, label = { Text("Add model") })
                             if (state.messages.isNotEmpty()) {
                                 IconButton(onClick = {
                                     val markdown = com.nexusforge.studio.data.ChatExport.toMarkdown(state.messages, state.activeProject?.name)

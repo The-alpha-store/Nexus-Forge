@@ -1,6 +1,7 @@
 package com.nexusforge.studio.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import com.nexusforge.studio.ui.components.SlashCommand
 import com.nexusforge.studio.ui.components.SLASH_COMMANDS
 import com.nexusforge.studio.data.AgentMode
@@ -171,7 +172,7 @@ fun ChatScreen(
 
     Column(Modifier.fillMaxSize()) {
         if (state.messages.isEmpty()) {
-            EmptyChatHint(modifier = Modifier.weight(1f), onSuggestionSelected = { p -> val t = SLASH_COMMANDS.firstOrNull { it.command == p }?.prompt ?: p; draft = TextFieldValue(t, TextRange(t.length)) })
+            EmptyChatHint(modifier = Modifier.weight(1f), projectName = state.activeProject?.name, modelLabel = profile?.model, onSuggestionSelected = { p -> val t = SLASH_COMMANDS.firstOrNull { it.command == p }?.prompt ?: p; draft = TextFieldValue(t, TextRange(t.length)) })
         } else {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
@@ -378,18 +379,29 @@ private fun ProjectChip(name: String, isAttached: Boolean, onClick: () -> Unit) 
 }
 
 @Composable
-private fun EmptyChatHint(modifier: Modifier = Modifier, onSuggestionSelected: (String) -> Unit) {
+private fun EmptyChatHint(modifier: Modifier = Modifier, projectName: String?, modelLabel: String?, onSuggestionSelected: (String) -> Unit) {
     Column(
-        modifier.fillMaxSize().padding(24.dp),
+        modifier.fillMaxSize().padding(horizontal = 22.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Talk to your project", style = MaterialTheme.typography.titleLarge)
+        com.nexusforge.studio.ui.components.NexusMark(size = 60.dp)
+        Text("What are we building?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 14.dp))
         Text(
-            "Ask in plain language, type @ to reference a file, or start from one of these.",
-            style = MaterialTheme.typography.bodyMedium,
+            buildString {
+                append(projectName ?: "No project selected")
+                if (!modelLabel.isNullOrBlank()) append("  ·  ").append(modelLabel)
+            },
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 6.dp, bottom = 20.dp)
+            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp)
+        )
+        Text(
+            "Ask in plain language, type @ to point at a file, or / for ready-made prompts.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(bottom = 18.dp)
         )
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
@@ -407,19 +419,25 @@ private fun EmptyChatHint(modifier: Modifier = Modifier, onSuggestionSelected: (
 @Composable
 private fun HeroCard(suggestion: HeroSuggestion, onClick: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
         modifier = Modifier.clickable(onClick = onClick)
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Icon(suggestion.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
-            Text(suggestion.title, style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        Column(Modifier.padding(14.dp)) {
+            Box(
+                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(suggestion.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            }
             Text(
-                suggestion.subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp)
+                suggestion.title, style = MaterialTheme.typography.bodyMedium,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp)
+            )
+            Text(
+                suggestion.subtitle, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp)
             )
         }
     }

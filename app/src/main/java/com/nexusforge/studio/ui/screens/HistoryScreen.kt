@@ -2,6 +2,7 @@ package com.nexusforge.studio.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,7 +41,7 @@ fun HistoryScreen(
 ) {
     if (sessions.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(Icons.Default.History, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(36.dp))
+            com.nexusforge.studio.ui.components.NexusMark(size = 52.dp)
             Text("No chats yet", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
             Text("Your conversations are saved here automatically.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -54,7 +55,10 @@ fun HistoryScreen(
     val groups = remember(filtered) { groupByDay(filtered, { it.updatedAt }) }
 
     Column(Modifier.fillMaxSize()) {
-        Text("History", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+        Row(Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("History", style = MaterialTheme.typography.titleLarge)
+            Text("${sessions.size} chat${if (sessions.size == 1) "" else "s"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
+        }
         OutlinedTextField(
             value = query, onValueChange = { query = it },
             placeholder = { Text("Search chats or projects") },
