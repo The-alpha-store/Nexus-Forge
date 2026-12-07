@@ -101,6 +101,8 @@ private const val EXIT_CONFIRM_WINDOW_MS = 2000L
 
 class MainActivity : ComponentActivity() {
 
+    private val viewModel: AppViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // True edge-to-edge: content (and TopAppBar/NavigationBar's own background) draws under
