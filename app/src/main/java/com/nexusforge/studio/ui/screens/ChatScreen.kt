@@ -172,7 +172,7 @@ fun ChatScreen(
 
     Column(Modifier.fillMaxSize()) {
         if (state.messages.isEmpty()) {
-            EmptyChatHint(modifier = Modifier.weight(1f), projectName = state.activeProject?.name, modelLabel = profile?.model, onSuggestionSelected = { p -> val t = SLASH_COMMANDS.firstOrNull { it.command == p }?.prompt ?: p; draft = TextFieldValue(t, TextRange(t.length)) })
+            EmptyChatHint(modifier = Modifier.weight(1f), projectName = state.activeProject?.name, modelLabel = state.activeProviderProfile?.model, onSuggestionSelected = { p -> val t = SLASH_COMMANDS.firstOrNull { it.command == p }?.prompt ?: p; draft = TextFieldValue(t, TextRange(t.length)) })
         } else {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
