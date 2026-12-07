@@ -21,6 +21,11 @@ on both sides and the better idea kept, then extended.
 - **Organizer**: deterministic project scan, one-tap cleanup wizard with undo, AI reorganize (analyze → plan → approve → execute), paste-a-dump importer.
 - **Chat**: grouped turns, folded "Explored" lines, live syntax-highlighted code cards, edit & resend, Continue, slash commands (`/review`, `/fix`, `/tests`…), `@file` mentions, project instructions (`NEXUS.md` / `AGENTS.md` / `CLAUDE.md`), Markdown export, context meter.
 
+## Design
+Composer card in the Copilot/Antigravity style (mode, model and thinking inside the card, context ring, gradient send),
+compact 13sp type, grouped inset Settings with segmented controls, slim status pill instead of stock snackbars,
+and the Nexus anvil icon everywhere. Errors appear once, in the chat bubble, with a plain-language explanation.
+
 ## Build
 CI (`.github/workflows/ci.yml`) builds a debug APK on every push. Locally: `./gradlew assembleDebug` (JDK 17).
 Unit tests: `./gradlew testDebugUnitTest` (informational in CI; they never block the APK).

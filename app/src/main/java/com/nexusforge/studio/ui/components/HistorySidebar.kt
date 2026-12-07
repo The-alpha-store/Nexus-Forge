@@ -68,13 +68,14 @@ fun HistorySidebarContent(
             }
 
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onNewChat, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onNewChat, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
-                    Text("  New chat")
+                    Text("  New chat", style = MaterialTheme.typography.labelLarge)
                 }
                 OutlinedTextField(
                     value = query, onValueChange = { query = it },
-                    placeholder = { Text("Search chats or projects") },
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    placeholder = { Text("Search chats or projects", style = MaterialTheme.typography.bodyMedium) },
                     leadingIcon = { Icon(Icons.Default.Search, null) },
                     trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Clear, "Clear search") } },
                     singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()

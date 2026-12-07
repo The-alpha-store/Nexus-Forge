@@ -3,7 +3,6 @@ package com.nexusforge.studio.ui.screens
 import androidx.compose.foundation.BorderStroke
 import com.nexusforge.studio.ui.components.SlashCommand
 import com.nexusforge.studio.ui.components.SLASH_COMMANDS
-import com.nexusforge.studio.ui.components.AgentBar
 import com.nexusforge.studio.data.AgentMode
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.clickable
@@ -254,26 +253,27 @@ fun ChatScreen(
             QuickChipsRow(onPick = { draft = TextFieldValue(it, TextRange(it.length)) })
         }
 
-        AgentBar(
-            mode = state.settings?.agentMode ?: AgentMode.AUTO,
-            onMode = onSetMode,
-            thinking = state.settings?.thinkingLevel ?: "auto",
-            onThinking = onSetThinking,
-            contextTokens = state.contextTokens,
-            showExport = state.messages.isNotEmpty() && !state.isAgentRunning,
-            onExport = onShareChat
-        )
         ChatInputBar(
             value = draft,
             onValueChange = { draft = it },
             onSend = { onSend(draft.text); draft = TextFieldValue("") },
             onStop = onStop,
             isRunning = state.isAgentRunning,
-            providerBadge = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.clickable(onClick = onOpenProviderPicker)) {
-                        ProviderBadge(providerLabel, profile?.model ?: "add a provider", isReady)
-                    }
+            mode = state.settings?.agentMode ?: AgentMode.AUTO,
+            onMode = onSetMode,
+            thinking = state.settings?.thinkingLevel ?: "auto",
+            onThinking = onSetThinking,
+            modelLabel = profile?.model ?: "Add a model",
+            modelReady = isReady,
+            onPickModel = onOpenProviderPicker,
+            contextTokens = state.contextTokens,
+            onMention = {
+                val t = draft.text
+                val ins = if (t.isEmpty() || t.last().isWhitespace()) "@" else " @"
+                draft = TextFieldValue(t + ins, TextRange((t + ins).length))
+            },
+            topStrip = {
+                Row(Modifier.padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ProjectChip(
                         name = state.activeProject?.name ?: "Pick a project",
                         isAttached = state.activeProject?.source is ProjectSource.AttachedFolder,

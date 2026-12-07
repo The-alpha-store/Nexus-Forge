@@ -92,12 +92,12 @@ class AgentCoreTest {
     // ---- ReasoningPolicy ----
     private val gem = "https://generativelanguage.googleapis.com/v1beta/openai"
     @Test fun reasoning_geminiThinkingOnly() {
-        assertEquals("minimal", ReasoningPolicy.effort(gem, "gemini-4-hydrogen", "auto"))
+        assertNull(ReasoningPolicy.effort(gem, "gemini-4-hydrogen", "auto"))
         assertEquals("high", ReasoningPolicy.effort(gem, "models/gemini-3.5-flash", "high"))
         assertNull(ReasoningPolicy.effort(gem, "gemini-2.5-flash", "high"))
     }
     @Test fun reasoning_openAiReasoningModelsOnly() {
-        assertEquals("medium", ReasoningPolicy.effort("https://api.openai.com/v1", "o3-mini", "auto"))
+        assertNull(ReasoningPolicy.effort("https://api.openai.com/v1", "o3-mini", "auto"))
         assertNull(ReasoningPolicy.effort("https://api.openai.com/v1", "gpt-4o", "high"))
     }
     @Test fun reasoning_neverSentToOthers() {

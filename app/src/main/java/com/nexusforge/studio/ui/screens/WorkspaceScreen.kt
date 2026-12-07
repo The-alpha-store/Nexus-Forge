@@ -328,6 +328,10 @@ private fun ProjectCard(
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!isActive) MiniAction("Use in chat", Icons.Default.TaskAlt, onUseInChat)
+                    MiniAction("Organize", Icons.Default.Tune, onOrganize)
+                }
             }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
@@ -349,6 +353,20 @@ private fun ProjectCard(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MiniAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Row(Modifier.padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

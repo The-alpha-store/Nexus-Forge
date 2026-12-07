@@ -26,13 +26,12 @@ object ReasoningPolicy {
     fun effort(baseUrl: String, model: String, level: String): String? {
         val l = level.trim().lowercase()
         return when {
-            isGeminiThinking(baseUrl, model) -> when (l) {
-                "low", "medium", "high" -> l
-                else -> "minimal" // keeps agent loops fast; raise it in Settings for hard problems
-            }
+            // Auto sends nothing: each Gemini model has its own set of accepted levels (gemini-4-hydrogen rejects
+            // "minimal"), so the provider's own default is the only value that is safe for every model.
+            isGeminiThinking(baseUrl, model) -> if (l in setOf("low", "medium", "high")) l else null
             isOpenAiReasoning(baseUrl, model) -> when (l) {
                 "low", "medium", "high" -> l
-                else -> "medium"
+                else -> null
             }
             else -> null
         }

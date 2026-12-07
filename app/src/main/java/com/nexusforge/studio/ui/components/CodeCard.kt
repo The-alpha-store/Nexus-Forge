@@ -12,7 +12,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.filled.Difference
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -231,7 +231,7 @@ fun CodeCard(
                 }
                 if (hasDiff && (expanded || !collapseWhenDone)) {
                     HeaderAction(
-                        icon = Icons.Default.Difference,
+                        icon = Icons.Default.Code,
                         description = if (showDiff) "Show full code" else "Show changes",
                         tint = if (showDiff) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     ) { showDiff = !showDiff }

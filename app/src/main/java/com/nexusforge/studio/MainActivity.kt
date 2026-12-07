@@ -101,8 +101,6 @@ private const val EXIT_CONFIRM_WINDOW_MS = 2000L
 
 class MainActivity : ComponentActivity() {
 
-    private val viewModel: AppViewModel by viewModels()
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // True edge-to-edge: content (and TopAppBar/NavigationBar's own background) draws under
@@ -229,7 +227,25 @@ private fun NexusForgeApp(viewModel: AppViewModel) {
     ) {
         Scaffold(
             modifier = Modifier.imePadding(), // keeps the chat input bar (and message list) above the keyboard
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = {
+                SnackbarHost(snackbarHostState) { data ->
+                    // A slim pill instead of the stock full-width inverse box: short status notes only.
+                    androidx.compose.material3.Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shadowElevation = 6.dp,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)
+                    ) {
+                        androidx.compose.material3.Text(
+                            data.visuals.message.take(90),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                        )
+                    }
+                }
+            },
             topBar = {
                 TopAppBar(
                     title = {
@@ -383,7 +399,9 @@ private fun NexusForgeApp(viewModel: AppViewModel) {
                                 onDeleteProvider = viewModel::deleteProvider,
                                 onToggleProvider = viewModel::setProviderEnabled,
                                 onToggleModel = viewModel::setModelEnabled,
-                                onSaveInstructions = viewModel::saveCustomInstructions
+                                onSaveInstructions = viewModel::saveCustomInstructions,
+                                onSetAgentMode = viewModel::setAgentMode,
+                                onSetThinking = viewModel::setThinkingLevel
                             )
                         }
                     }

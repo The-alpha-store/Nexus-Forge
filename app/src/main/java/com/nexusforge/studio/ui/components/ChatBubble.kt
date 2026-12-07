@@ -63,7 +63,6 @@ import com.nexusforge.studio.viewmodel.RunInfo
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Undo
 import androidx.compose.ui.text.font.FontFamily
 import com.nexusforge.studio.ui.markdown.MarkdownText
 import com.nexusforge.studio.ui.markdown.UserMessageText
@@ -333,7 +332,7 @@ private fun RunSummary(info: RunInfo, onUndo: () -> Unit) {
                 modifier = Modifier.padding(start = 8.dp).weight(1f)
             )
             if (info.checkpointId != null && !info.undone) {
-                ActionPill(Icons.Default.Undo, "Undo", MaterialTheme.colorScheme.primary, emphasized = true, onClick = onUndo)
+                ActionPill(Icons.Default.History, "Undo", MaterialTheme.colorScheme.primary, emphasized = true, onClick = onUndo)
             }
         }
     }

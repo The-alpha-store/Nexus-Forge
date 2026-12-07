@@ -114,6 +114,7 @@ class AgentRunner(
             var ranTools = false
             var nudges = 0
             var lengthContinues = 0
+            var dropReasoning = false // set if the provider rejects the thinking level; stays off for the rest of the run
             while (rounds < MAX_AGENT_ROUNDS) {
                 rounds++
                 ch.progress(rounds, files)
@@ -183,14 +184,14 @@ class AgentRunner(
                     ch.update(assistant.id) { it.copy(toolChips = live) }
                 }
 
-                val request = ChatRequest(
+                var request = ChatRequest(
                     model = profile.model,
                     messages = ProviderCompat.prepare(ch.apiMessages().toList(), profile.baseUrl),
                     tools = offered,
                     stream = true,
                     temperature = cfg.temperature.toDouble(),
                     maxTokens = cfg.maxOutputTokens,
-                    reasoningEffort = ReasoningPolicy.effort(profile.baseUrl, profile.model, cfg.thinkingLevel)
+                    reasoningEffort = if (dropReasoning) null else ReasoningPolicy.effort(profile.baseUrl, profile.model, cfg.thinkingLevel)
                 )
 
                 // One model request, retried when the connection drops or the provider hiccups. Nothing has been
@@ -248,6 +249,17 @@ class AgentRunner(
                         failure = e
                     }
                     if (failure == null) break
+                    // "Thinking level X is not supported for this model": models disagree on the accepted levels, so
+                    // drop the parameter and let the provider use its own default. Not the user's problem to solve.
+                    val low = failure.message.orEmpty().lowercase()
+                    if (request.reasoningEffort != null && ("thinking level" in low || "thinking_level" in low || "reasoning_effort" in low || "reasoning effort" in low)) {
+                        dropReasoning = true
+                        request = request.copy(reasoningEffort = null)
+                        text.clear(); calls.clear(); indexRemap.clear(); reasoning.setLength(0); think = ThinkFilter(); messageExtra = null; finishReason = null
+                        ch.update(assistant.id) { it.copy(text = "", reasoning = "", toolChips = emptyList(), notice = null) }
+                        attempt--
+                        continue
+                    }
                     val canRetry = (failure as? ProviderException)?.transient == true && attempt < MAX_STREAM_ATTEMPTS
                     if (!canRetry) { streamError = failure.message ?: "Connection error."; break }
                     // Start over cleanly: drop whatever partial text/calls arrived, tell the user, wait a beat.
@@ -268,7 +280,7 @@ class AgentRunner(
                 if (streamError != null) {
                     val message: String = streamError
                     ch.update(assistant.id) { it.copy(isError = true, errorMessage = message) }
-                    ch.status("Error"); ch.error(message); notify(message)
+                    ch.status("Error"); ch.error(message)
                     failed = true
                     break
                 }

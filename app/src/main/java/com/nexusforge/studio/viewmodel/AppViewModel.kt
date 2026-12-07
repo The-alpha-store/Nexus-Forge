@@ -1461,7 +1461,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         mode = { AgentMode.PLAN },
         status = { label -> _state.update { if (it.orgStatus == label) it else it.copy(orgStatus = label) } },
         running = { r -> _state.update { it.copy(orgRunning = r) } },
-        error = { msg -> viewModelScope.launch { _snackbar.emit(msg) } },
+        error = { msg -> viewModelScope.launch { _snackbar.emit(com.nexusforge.studio.data.core.ErrorHints.friendly(msg) ?: msg.take(80)) } },
         knownPaths = { emptySet() },
         afterTools = { },
         onWrote = { markModified(organizerProject()?.id) },

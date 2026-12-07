@@ -18,10 +18,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.nexusforge.studio.data.AgentMode
@@ -42,82 +43,58 @@ import com.nexusforge.studio.data.core.Heuristics
 
 private fun modeIcon(m: AgentMode): ImageVector = when (m) {
     AgentMode.AUTO -> Icons.Default.AutoAwesome
-    AgentMode.PLAN -> Icons.Default.Checklist
+    AgentMode.PLAN -> Icons.Default.Description
     AgentMode.ASK -> Icons.Default.Lock
 }
 
-/**
- * The strip above the input: how much freedom the agent has (Auto / Plan first / Ask only), how hard it thinks,
- * how full the context is, and export. Horizontally scrollable so it never crowds a narrow phone.
- */
+/** Mode selector (Auto / Plan first / Ask only) as a compact chip with a dropdown. */
 @Composable
-fun AgentBar(
-    mode: AgentMode,
-    onMode: (AgentMode) -> Unit,
-    thinking: String,
-    onThinking: (String) -> Unit,
-    contextTokens: Int,
-    showExport: Boolean,
-    onExport: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        var modeMenu by remember { mutableStateOf(false) }
-        Box {
-            BarChip(modeIcon(mode), mode.label, highlighted = mode != AgentMode.AUTO) { modeMenu = true }
-            DropdownMenu(expanded = modeMenu, onDismissRequest = { modeMenu = false }) {
-                for (m in AgentMode.entries) {
-                    DropdownMenuItem(
-                        leadingIcon = { Icon(modeIcon(m), null, modifier = Modifier.size(18.dp)) },
-                        text = { Column { Text(m.label, style = MaterialTheme.typography.bodyMedium); Text(m.hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
-                        trailingIcon = { if (m == mode) Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) },
-                        onClick = { modeMenu = false; onMode(m) }
-                    )
-                }
+fun ModeChip(mode: AgentMode, onMode: (AgentMode) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        BarChip(modeIcon(mode), mode.label, highlighted = mode != AgentMode.AUTO) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (m in AgentMode.entries) {
+                DropdownMenuItem(
+                    leadingIcon = { Icon(modeIcon(m), null, modifier = Modifier.size(18.dp)) },
+                    text = { Column { Text(m.label, style = MaterialTheme.typography.bodyMedium); Text(m.hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                    trailingIcon = { if (m == mode) Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) },
+                    onClick = { open = false; onMode(m) }
+                )
             }
         }
-        var thinkMenu by remember { mutableStateOf(false) }
-        Box {
-            BarChip(Icons.Default.Lightbulb, "Think: $thinking", highlighted = thinking != "auto") { thinkMenu = true }
-            DropdownMenu(expanded = thinkMenu, onDismissRequest = { thinkMenu = false }) {
-                for (l in listOf("auto", "low", "medium", "high")) {
-                    DropdownMenuItem(
-                        text = { Text(l.replaceFirstChar { it.uppercase() }) },
-                        trailingIcon = { if (l == thinking) Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) },
-                        onClick = { thinkMenu = false; onThinking(l) }
-                    )
-                }
+    }
+}
+
+/** Reasoning effort. Icon-only until a level is chosen, so it stays out of the way. */
+@Composable
+fun ThinkChip(thinking: String, onThinking: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        BarChip(Icons.Default.Psychology, if (thinking == "auto") "" else thinking.replaceFirstChar { it.uppercase() }, highlighted = thinking != "auto") { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (l in listOf("auto", "low", "medium", "high")) {
+                DropdownMenuItem(
+                    text = { Text(if (l == "auto") "Auto (model default)" else l.replaceFirstChar { it.uppercase() }) },
+                    trailingIcon = { if (l == thinking) Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) },
+                    onClick = { open = false; onThinking(l) }
+                )
             }
         }
-        if (contextTokens > 0) {
-            Text(
-                "ctx ${Heuristics.humanTokens(contextTokens)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (contextTokens > 60_000) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        if (showExport) BarChip(Icons.Default.Share, "Share chat", highlighted = false, onClick = onExport)
     }
 }
 
 @Composable
-private fun BarChip(icon: ImageVector, label: String, highlighted: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+internal fun BarChip(icon: ImageVector, label: String, highlighted: Boolean, onClick: () -> Unit) {
     val tint = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
-        shape = shape,
-        color = if (highlighted) tint.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        border = if (highlighted) BorderStroke(1.dp, tint.copy(alpha = 0.4f)) else null,
+        shape = RoundedCornerShape(14.dp),
+        color = if (highlighted) tint.copy(alpha = 0.12f) else Color.Transparent,
         modifier = Modifier.clickable(onClick = onClick)
     ) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(14.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, color = tint)
-            Spacer(Modifier.width(0.dp))
+        Row(Modifier.padding(horizontal = if (label.isEmpty()) 8.dp else 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(15.dp))
+            if (label.isNotEmpty()) Text(label, style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1)
         }
     }
 }
