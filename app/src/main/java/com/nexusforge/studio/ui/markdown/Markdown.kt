@@ -5,8 +5,8 @@ import androidx.compose.material3.LocalTextStyle
 import com.nexusforge.studio.data.core.UrlPolicy
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.input.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
