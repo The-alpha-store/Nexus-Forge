@@ -255,7 +255,7 @@ fun AssistantTurn(
 
     Column(
         modifier.fillMaxWidth().padding(horizontal = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         AssistantHeader(isActive, messages.firstNotNullOfOrNull { it.modelLabel }, if (isActive) progressText else null)
 
@@ -263,10 +263,17 @@ fun AssistantTurn(
         // one per round (so each lives in a different message). Text, reasoning, edits, questions and errors
         // end the run. While files are still being read the line shows live progress.
         val quietRun = ArrayList<ToolChip>()
+        // Finished reasoning from every round collapses into ONE quiet row at the top, instead of a "Thought
+        // process" line between each step. Only the round that is thinking right now shows a live row in place.
+        val isLiveThinking: (UiChatMessage) -> Boolean = { it.isStreaming && it.text.isBlank() && it.toolChips.isEmpty() }
+        val finishedThoughts = messages.filter { it.reasoning.isNotBlank() && !isLiveThinking(it) }.map { it.reasoning.trim() }
+        if (finishedThoughts.isNotEmpty()) {
+            ReasoningRow(finishedThoughts.joinToString("\n\n"), live = false, steps = finishedThoughts.size)
+        }
         for (m in messages) {
-            if (m.reasoning.isNotBlank()) {
+            if (m.reasoning.isNotBlank() && isLiveThinking(m)) {
                 FlushQuiet(quietRun)
-                ReasoningRow(m.reasoning, live = m.isStreaming && m.text.isBlank() && m.toolChips.isEmpty())
+                ReasoningRow(m.reasoning, live = true)
             }
             if (m.text.isNotBlank()) {
                 FlushQuiet(quietRun)
@@ -347,27 +354,21 @@ private fun AssistantHeader(isActive: Boolean, modelLabel: String?, progress: St
     }
 }
 
-/** "Changed 3 files · 12s" with a one-tap Undo that reverts every change of the run. */
+/** "● 3 files changed · 12s" with a one-tap Undo that reverts every change of the run. Lightweight: no bar. */
 @Composable
 private fun RunSummary(info: RunInfo, onUndo: () -> Unit) {
     val secs = (info.elapsedMs / 1000).coerceAtLeast(1)
     val time = if (secs >= 60) "${secs / 60}m ${secs % 60}s" else "${secs}s"
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.History, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-            Text(
-                (if (info.undone) "Undone · " else "") + "${info.files} file${if (info.files == 1) "" else "s"} changed · $time",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp).weight(1f)
-            )
-            if (info.checkpointId != null && !info.undone) {
-                ActionPill(Icons.Default.History, "Undo", MaterialTheme.colorScheme.primary, emphasized = true, onClick = onUndo)
-            }
+    Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(if (info.undone) MaterialTheme.colorScheme.onSurfaceVariant else SuccessGreen))
+        Text(
+            (if (info.undone) "Undone · " else "") + "${info.files} file${if (info.files == 1) "" else "s"} changed · $time",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        if (info.checkpointId != null && !info.undone) {
+            ActionPill(Icons.Default.History, "Undo", MaterialTheme.colorScheme.primary, emphasized = true, onClick = onUndo)
         }
     }
 }
@@ -417,7 +418,7 @@ private fun ErrorCard(message: String?) {
 
 /** A thinking model's reasoning, tucked away: one line while it thinks, expandable afterwards. Never part of the answer. */
 @Composable
-private fun ReasoningRow(reasoning: String, live: Boolean) {
+private fun ReasoningRow(reasoning: String, live: Boolean, steps: Int = 1) {
     var open by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
@@ -425,7 +426,7 @@ private fun ReasoningRow(reasoning: String, live: Boolean) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-            Text(if (live) "Thinking…" else "Thought process", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (live) "Thinking…" else if (steps > 1) "Thought process · $steps steps" else "Thought process", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Icon(Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp).rotate(if (open) 180f else 0f))
         }
         if (open || live) {

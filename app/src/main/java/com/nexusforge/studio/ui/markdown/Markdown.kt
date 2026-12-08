@@ -538,19 +538,19 @@ private fun MarkdownTextBlock(
 
                                 1 ->
                                     MaterialTheme.typography
-                                        .headlineSmall
+                                        .titleLarge
 
                                 2 ->
                                     MaterialTheme.typography
-                                        .titleLarge
+                                        .titleMedium
 
                                 3 ->
                                     MaterialTheme.typography
-                                        .titleMedium
+                                        .bodyLarge
 
                                 else ->
                                     MaterialTheme.typography
-                                        .bodyLarge
+                                        .bodyMedium
                             }
 
                         Text(
@@ -560,15 +560,15 @@ private fun MarkdownTextBlock(
                                 linkColor
                             ),
                             style = style,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(
                                 top =
                                     if (level <= 2) {
-                                        10.dp
+                                        12.dp
                                     } else {
-                                        6.dp
+                                        8.dp
                                     },
-                                bottom = 3.dp
+                                bottom = 2.dp
                             )
                         )
                     }
@@ -768,7 +768,7 @@ fun UserMessageText(
     val mentionColor = MaterialTheme.colorScheme.primary
     val mentionBackground = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(9.dp)) {
         for (block in blocks) {
             when (block) {
                 is MdBlock.Code -> CodeCard(
