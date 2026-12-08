@@ -159,8 +159,20 @@ private fun shareText(context: android.content.Context, text: String) {
     context.startActivity(android.content.Intent.createChooser(send, "Share chat"))
 }
 
+/** Wires what interactive reply elements (tapped choices, submitted forms) can do: send a user message. */
 @Composable
 private fun NexusForgeApp(viewModel: AppViewModel) {
+    val st by viewModel.state.collectAsState()
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.nexusforge.studio.ui.markdown.LocalChatActions provides com.nexusforge.studio.ui.markdown.ChatActions(
+            send = { text -> viewModel.sendMessage(text) },
+            canSend = !st.isAgentRunning
+        )
+    ) { NexusForgeAppBody(viewModel) }
+}
+
+@Composable
+private fun NexusForgeAppBody(viewModel: AppViewModel) {
     val shareContext = androidx.compose.ui.platform.LocalContext.current
     val state by viewModel.state.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }

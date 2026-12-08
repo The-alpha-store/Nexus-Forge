@@ -1,5 +1,12 @@
 package com.nexusforge.studio.ui.markdown
 
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.material3.LocalTextStyle
+import com.nexusforge.studio.data.core.UrlPolicy
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.input.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -110,6 +117,43 @@ private sealed class MdBlock {
         val code: String,
         val isOpen: Boolean
     ) : MdBlock()
+}
+
+/**
+ * Text that opens [label](url) links when tapped. Only http, https and mailto are ever opened; anything else
+ * (javascript:, file:, intent: …) is ignored. Text without links stays a plain, cheap Text.
+ */
+@Composable
+private fun LinkText(
+    text: AnnotatedString,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyle.current,
+    fontWeight: FontWeight? = null,
+    fontStyle: FontStyle? = null
+) {
+    val hasLinks = remember(text) { text.getStringAnnotations("URL", 0, text.length).isNotEmpty() }
+    if (!hasLinks) {
+        Text(text = text, modifier = modifier, style = style, fontWeight = fontWeight, fontStyle = fontStyle)
+        return
+    }
+    val uriHandler = LocalUriHandler.current
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text = text,
+        modifier = modifier.pointerInput(text) {
+            detectTapGestures { position ->
+                val l = layout ?: return@detectTapGestures
+                val offset = l.getOffsetForPosition(position)
+                text.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { a ->
+                    UrlPolicy.safe(a.item)?.let { url -> runCatching { uriHandler.openUri(url) } }
+                }
+            }
+        },
+        style = style,
+        fontWeight = fontWeight,
+        fontStyle = fontStyle,
+        onTextLayout = { layout = it }
+    )
 }
 
 /* -------------------------------------------------------------------------- */
@@ -282,9 +326,14 @@ private fun AnnotatedString.Builder.appendInline(line: String, codeBackground: C
                     append(" ")
                 }
             }
-            g[3] != null -> withStyle(
-                SpanStyle(color = linkColor, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
-            ) { appendInline(g[3]!!.value, codeBackground, linkColor) } // the URL itself is intentionally not shown
+            g[3] != null -> {
+                // The URL is not shown, but it is kept as an annotation so a tap can open it (see LinkText).
+                pushStringAnnotation("URL", g[4]?.value.orEmpty())
+                withStyle(
+                    SpanStyle(color = linkColor, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
+                ) { appendInline(g[3]!!.value, codeBackground, linkColor) }
+                pop()
+            }
             g[5] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { appendInline(g[5]!!.value, codeBackground, linkColor) }
             g[6] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { appendInline(g[6]!!.value, codeBackground, linkColor) }
             g[7] != null -> withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)) {
@@ -379,7 +428,7 @@ private fun MarkdownTable(table: TableData, codeBackground: Color, linkColor: Co
             Row(Modifier.background(if (r == 0) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)) {
                 for (c in 0 until columns) {
                     Box(Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                        Text(
+                        LinkText(
                             text = renderInline(row.getOrNull(c) ?: "", codeBackground, linkColor),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (r == 0) FontWeight.Bold else null
@@ -422,15 +471,20 @@ fun MarkdownText(
 
                     val live = isStreaming && block.isOpen
 
-                    CodeCard(
-                        code = block.code,
-                        language = block.language,
-                        title = displayLanguage(block.language),
-                        live = live,
-                        verb = if (live) "Writing" else null,
-                        showShare = true,
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
+                    if (block.language.equals("ui", ignoreCase = true)) {
+                        // An interactive component (choices, quiz, chart…): validated JSON, drawn natively.
+                        UiBlock(block.code, open = live)
+                    } else {
+                        CodeCard(
+                            code = block.code,
+                            language = block.language,
+                            title = displayLanguage(block.language),
+                            live = live,
+                            verb = if (live) "Writing" else null,
+                            showShare = true,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                    }
                 }
 
                 is MdBlock.Text -> {
@@ -553,7 +607,7 @@ private fun MarkdownTextBlock(
                                         .bodyMedium
                             }
 
-                        Text(
+                        LinkText(
                             text = renderInline(
                                 headingText,
                                 codeBackground,
@@ -601,7 +655,7 @@ private fun MarkdownTextBlock(
                                     )
                             )
 
-                            Text(
+                            LinkText(
                                 text = renderInline(
                                     bulletText(bullet.groupValues[3]),
                                     codeBackground,
@@ -645,7 +699,7 @@ private fun MarkdownTextBlock(
                                     )
                             )
 
-                            Text(
+                            LinkText(
                                 text = renderInline(
                                     numbered.groupValues[3].trim(),
                                     codeBackground,
@@ -695,7 +749,7 @@ private fun MarkdownTextBlock(
                                         Modifier.width(3.dp).fillMaxHeight()
                                 ) {}
 
-                                Text(
+                                LinkText(
                                     text = renderInline(
                                         quote.groupValues[1],
                                         codeBackground,
@@ -722,7 +776,7 @@ private fun MarkdownTextBlock(
 
                     else -> {
 
-                        Text(
+                        LinkText(
                             text = renderInline(
                                 rawLine,
                                 codeBackground,

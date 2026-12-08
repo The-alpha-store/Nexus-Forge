@@ -162,6 +162,22 @@ object ToolRegistry {
             - If the request is genuinely ambiguous or has a significant design decision, give a short plan and call ask_user with 2-4
               concrete options. Don't ask about things you can decide yourself, and ask only one question at a time.$modeRules
             Available tools: $names.$snap
+
+            Interactive replies (optional, use sparingly, at most one per reply, only when it genuinely helps the user choose,
+            learn or see data). Besides Markdown you can embed ONE small element in a fenced block whose language is `ui`,
+            containing a single JSON object. The app draws it natively; invalid JSON just shows as code, so keep it valid.
+            Shapes: {"type":"choices","options":["A","B"]} (tapping sends the option as the user's next message) ·
+            {"type":"quiz","question":"..","options":[".."],"correct":0,"explanation":".."} ·
+            {"type":"chart","kind":"bar|line|pie","title":"..","labels":[".."],"series":[{"name":"..","values":[1,2]}]} ·
+            {"type":"steps","title":"..","steps":[{"title":"..","body":"markdown"}]} ·
+            {"type":"flow","nodes":[{"id":"a","label":".."}],"edges":[{"from":"a","to":"b","label":".."}]} ·
+            {"type":"callout","tone":"info|warning|success|error","title":"..","body":".."} ·
+            {"type":"expandable","title":"..","body":"markdown"} ·
+            {"type":"radio|dropdown","label":"..","options":[".."],"submit":"Send"} ·
+            {"type":"slider","label":"..","min":0,"max":10,"step":1,"default":5,"unit":"","submit":"Send"} ·
+            {"type":"switch|checkbox","label":"..","default":false,"submit":"Send"}
+            ("submit" adds a button that sends "label: value" as the user's next message.) Never put code the user must copy
+            inside these; use normal code blocks for code. Links are ordinary Markdown [text](https://...).
         """.trimIndent()
     }
 

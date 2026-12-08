@@ -21,6 +21,10 @@ on both sides and the better idea kept, then extended.
 - **Organizer**: deterministic project scan, one-tap cleanup wizard with undo, AI reorganize (analyze → plan → approve → execute), paste-a-dump importer.
 - **Chat**: grouped turns, folded "Explored" lines, live syntax-highlighted code cards, edit & resend, Continue, slash commands (`/review`, `/fix`, `/tests`…), `@file` mentions, project instructions (`NEXUS.md` / `AGENTS.md` / `CLAUDE.md`), Markdown export, context meter.
 
+## Interactive replies
+The model can embed quizzes, tap-to-reply choices, charts, step-by-step walkthroughs, flow diagrams, callouts, sliders and
+more in a reply, drawn natively and validated (see `docs/INTERACTIVE_BLOCKS.md`). Markdown links are tappable.
+
 ## Folders and permissions
 Attach any folder with the system chooser. Turn on **Settings → Storage access → All files access** and attached
 folders are opened as plain directories (fast, no Storage Access Framework limits). Paths like `.`, `./src/x` and

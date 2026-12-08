@@ -151,3 +151,61 @@ class PathNormTest {
     }
     @Test fun parentTraversalIsPreservedForRejection() { assertEquals("../secret", n.clean("./../secret")); assertTrue(n.clean("a/../../b").contains("..")) }
 }
+
+class UiSpecTest {
+    private val p = com.nexusforge.studio.data.core.UiSpecParser
+    @Test fun quizParses() {
+        val q = p.parse("""{"type":"quiz","question":"How many?","options":["One","Two","Four"],"correct":2,"explanation":"Four."}""")
+        assertTrue(q is com.nexusforge.studio.data.core.UiSpec.Quiz && q.correct == 2 && q.options.size == 3)
+    }
+    @Test fun quizAcceptsCorrectAnswerAlias() { assertTrue(p.parse("""{"type":"quiz","question":"q","options":["a","b"],"correctAnswer":1}""") is com.nexusforge.studio.data.core.UiSpec.Quiz) }
+    @Test fun quizRejectsBadIndexAndFewOptions() {
+        assertNull(p.parse("""{"type":"quiz","question":"q","options":["a","b"],"correct":5}"""))
+        assertNull(p.parse("""{"type":"quiz","question":"q","options":["a"],"correct":0}"""))
+    }
+    @Test fun unknownTypeAndGarbageRejected() {
+        assertNull(p.parse("""{"type":"script","code":"alert(1)"}"""))
+        assertNull(p.parse("not json")); assertNull(p.parse("[1,2]")); assertNull(p.parse(""))
+    }
+    @Test fun choicesTrimAndLimit() {
+        val c = p.parse("""{"type":"choices","options":["A"," B ","","C","D","E","F","G","H","I","J"]}""") as com.nexusforge.studio.data.core.UiSpec.Choices
+        assertEquals(8, c.options.size); assertEquals("B", c.options[1])
+    }
+    @Test fun chartFillsLabelsAndFiltersNonFinite() {
+        val c = p.parse("""{"type":"chart","kind":"line","labels":["a"],"series":[{"name":"s","values":[1,2,3]}]}""") as com.nexusforge.studio.data.core.UiSpec.Chart
+        assertEquals(listOf("a", "2", "3"), c.labels); assertEquals("line", c.kind)
+        assertNull(p.parse("""{"type":"chart","series":[{"values":[]}]}"""))
+    }
+    @Test fun chartUnknownKindDefaultsToBar() { assertEquals("bar", (p.parse("""{"type":"chart","kind":"3d","series":[{"values":[1]}]}""") as com.nexusforge.studio.data.core.UiSpec.Chart).kind) }
+    @Test fun flowDropsEdgesToUnknownNodes() {
+        val f = p.parse("""{"type":"flow","nodes":[{"id":"a"},{"id":"b","label":"B"}],"edges":[{"from":"a","to":"b"},{"from":"a","to":"zzz"},{"from":"a","to":"a"}]}""") as com.nexusforge.studio.data.core.UiSpec.Flow
+        assertEquals(1, f.edges.size); assertEquals("a", f.nodes[0].label)
+    }
+    @Test fun flowLayersByLongestPathAndSurvivesCycles() {
+        val n = listOf("a", "b", "c").map { com.nexusforge.studio.data.core.UiSpec.Node(it, it) }
+        val e = listOf(com.nexusforge.studio.data.core.UiSpec.Edge("a", "b", ""), com.nexusforge.studio.data.core.UiSpec.Edge("b", "c", ""), com.nexusforge.studio.data.core.UiSpec.Edge("a", "c", ""))
+        assertEquals(3, com.nexusforge.studio.data.core.FlowLayout.layers(n, e).size)
+        val cyc = e + com.nexusforge.studio.data.core.UiSpec.Edge("c", "a", "")
+        assertTrue(com.nexusforge.studio.data.core.FlowLayout.layers(n, cyc).isNotEmpty())
+    }
+    @Test fun sliderValidation() {
+        assertNull(p.parse("""{"type":"slider","min":5,"max":1}"""))
+        val s = p.parse("""{"type":"slider","label":"x","min":0,"max":10,"default":99,"submit":"Send"}""") as com.nexusforge.studio.data.core.UiSpec.Slider
+        assertEquals(10.0, s.start); assertEquals("Send", s.submit)
+    }
+    @Test fun buttonOpenRequiresSafeUrl() {
+        assertNull(p.parse("""{"type":"button","label":"Go","action":"open","value":"javascript:alert(1)"}"""))
+        assertTrue(p.parse("""{"type":"button","label":"Go","action":"open","value":"https://example.com/x"}""") is com.nexusforge.studio.data.core.UiSpec.Button)
+    }
+    @Test fun urlPolicy() {
+        val u = com.nexusforge.studio.data.core.UrlPolicy
+        assertEquals("https://a.dev/x?y=1", u.safe(" https://a.dev/x?y=1 ")); assertEquals("mailto:a@b.c", u.safe("mailto:a@b.c"))
+        assertNull(u.safe("javascript:alert(1)")); assertNull(u.safe("file:///etc/passwd")); assertNull(u.safe("https:///x")); assertNull(u.safe("https://a b.com")); assertNull(u.safe("intent://x"))
+    }
+    @Test fun pickAndToggleAndCallout() {
+        assertNull(p.parse("""{"type":"radio","options":["only"]}"""))
+        assertTrue(p.parse("""{"type":"dropdown","label":"L","options":["a","b"]}""") is com.nexusforge.studio.data.core.UiSpec.Pick)
+        assertNull(p.parse("""{"type":"switch"}"""))
+        assertEquals("info", (p.parse("""{"type":"callout","tone":"weird","body":"hi"}""") as com.nexusforge.studio.data.core.UiSpec.Callout).tone)
+    }
+}
