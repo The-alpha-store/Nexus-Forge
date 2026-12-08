@@ -52,6 +52,12 @@ object WorkspaceOps {
         return if (hits.isEmpty()) "No matches for \"$q\"." else hits.joinToString("\n") + if (hits.size >= 60) "\n(first 60 matches shown)" else ""
     }
 
+    /** "Top-level entries: a/, b.txt": appended to not-found errors so the model can correct its path. */
+    suspend fun rootHint(engine: WorkspaceEngine): String = runCatching {
+        val names = engine.fileTree().children.take(30).joinToString(", ") { if (it.isDirectory) it.name + "/" else it.name }
+        if (names.isBlank()) "\nThe project is empty." else "\nTop-level entries of the project: $names. Paths are relative to the project root (use \".\" or an empty path for the root itself)."
+    }.getOrDefault("")
+
     /** Lets a [Checkpoint] undo its journal through whichever engine the project uses. */
     fun filesOf(engine: WorkspaceEngine) = object : Checkpoint.Files {
         override suspend fun exists(path: String) = engine.fileExists(path)

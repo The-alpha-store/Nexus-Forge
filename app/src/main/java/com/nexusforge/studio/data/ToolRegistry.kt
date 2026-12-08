@@ -154,6 +154,7 @@ object ToolRegistry {
 
             Work rules:
             - Locate things with search_files instead of guessing paths. Read a file before you change it.
+            - Paths are relative to the project root. The root itself is "." (or empty); never use the folder's name as a path.
             - Prefer patch_file for changes to existing files (small, exact edits); use write_file for new files or true rewrites.
             - Keep each file you write reasonably sized; split big programs across files so no single tool call is enormous.
             - Never end a turn by announcing work you haven't done ("Now I'll update the files:" and then stopping). If you say you

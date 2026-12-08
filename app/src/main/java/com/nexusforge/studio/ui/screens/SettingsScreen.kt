@@ -86,7 +86,9 @@ fun SettingsScreen(
     onToggleModel: (AiProvider, String, Boolean) -> Unit,
     onSaveInstructions: (String) -> Unit,
     onSetAgentMode: (AgentMode) -> Unit = {},
-    onSetThinking: (String) -> Unit = {}
+    onSetThinking: (String) -> Unit = {},
+    fullAccessGranted: Boolean = false,
+    onRequestFullAccess: () -> Unit = {}
 ) {
     if (settings == null) return
 
@@ -144,6 +146,27 @@ fun SettingsScreen(
                         )
                     }
                     Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+
+        item { Section("Storage access") }
+        item {
+            Group {
+                Row(
+                    Modifier.fillMaxWidth().clickable(onClick = onRequestFullAccess).padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Default.Folder, null, tint = if (fullAccessGranted) SuccessGreen else MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("All files access", style = RowTitle)
+                        Text(
+                            if (fullAccessGranted) "Granted. Folders you attach are opened directly: faster, and no folder-picker limits."
+                            else "Off. Attached folders go through Android's folder picker, which is slower and rejects some paths. Turn it on for direct access.",
+                            style = RowHint, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(if (fullAccessGranted) "Manage" else "Grant", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }

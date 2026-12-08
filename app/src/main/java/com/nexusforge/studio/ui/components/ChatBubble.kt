@@ -6,6 +6,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -124,6 +127,9 @@ fun groupTurns(messages: List<UiChatMessage>): List<ChatTurn> {
 @Composable
 fun UserBubble(text: String, modifier: Modifier = Modifier, onEdit: (() -> Unit)? = null, showEditButton: Boolean = false) {
     val hasCode = remember(text) { containsCodeFence(text) }
+    // Long messages (pasted logs, whole files) start collapsed to a short preview, like Gemini; a chevron opens them.
+    val isLong = remember(text) { text.length > 360 || text.count { it == '\n' } >= 7 }
+    var expanded by rememberSaveable(text) { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val primary = MaterialTheme.colorScheme.primary
@@ -136,15 +142,43 @@ fun UserBubble(text: String, modifier: Modifier = Modifier, onEdit: (() -> Unit)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Box(
                     Modifier
-                        .widthIn(max = if (hasCode) available else available * 0.88f)
-                        .then(if (hasCode) Modifier.fillMaxWidth() else Modifier)
+                        .widthIn(max = if (hasCode || isLong) available else available * 0.88f)
+                        .then(if (hasCode || isLong) Modifier.fillMaxWidth() else Modifier)
                         .clip(shape)
                         .background(Brush.linearGradient(listOf(primary.copy(alpha = 0.20f), primary.copy(alpha = 0.09f))))
                         .border(1.dp, primary.copy(alpha = 0.28f), shape)
-                        .combinedClickable(onClick = {}, onLongClick = { menuOpen = true })
+                        .combinedClickable(onClick = { if (isLong) expanded = !expanded }, onLongClick = { menuOpen = true })
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    UserMessageText(text)
+                    Column {
+                        if (isLong && !expanded) {
+                            Text(
+                                text.trim(), style = MaterialTheme.typography.bodyLarge, maxLines = 4, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        } else {
+                            UserMessageText(text)
+                        }
+                        if (isLong) {
+                            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (expanded) "${text.length} characters" else "${text.lines().size} lines · ${text.length} characters",
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Box(
+                                    Modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+                                        .clickable { expanded = !expanded }.padding(horizontal = 14.dp, vertical = 5.dp)
+                                ) {
+                                    Icon(
+                                        if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = if (expanded) "Collapse message" else "Expand message",
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
                             text = { Text("Copy") },

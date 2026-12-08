@@ -139,3 +139,15 @@ class ErrorHintsTest {
     @Test fun invalidArgument() { assertTrue(h.friendly("\"status\": \"INVALID_ARGUMENT\"")!!.contains("rejected")) }
     @Test fun unknownIsNull() { assertNull(h.friendly("something odd")); assertNull(h.friendly(null)) }
 }
+
+class PathNormTest {
+    private val n = com.nexusforge.studio.data.core.PathNorm
+    @Test fun dotIsRoot() { assertEquals("", n.clean(".")); assertEquals("", n.clean("./")); assertEquals("", n.clean("")); assertEquals("", n.clean("  /  ")) }
+    @Test fun leadingDotSlashAndSlash() { assertEquals("src/App.kt", n.clean("./src/App.kt")); assertEquals("src/App.kt", n.clean("/src/App.kt")) }
+    @Test fun collapsesDotsAndDoubleSlashes() { assertEquals("a/b", n.clean("a//./b/")); assertEquals("a/b", n.clean("a\\b")) }
+    @Test fun absoluteRootBecomesRelative() {
+        assertEquals("src/x.kt", n.clean("/storage/emulated/0/Download/App/src/x.kt", "/storage/emulated/0/Download/App"))
+        assertEquals("", n.clean("/storage/emulated/0/Download/App", "/storage/emulated/0/Download/App/"))
+    }
+    @Test fun parentTraversalIsPreservedForRejection() { assertEquals("../secret", n.clean("./../secret")); assertTrue(n.clean("a/../../b").contains("..")) }
+}

@@ -1,6 +1,8 @@
 package com.nexusforge.studio.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.background
 import com.nexusforge.studio.ui.components.SlashCommand
 import com.nexusforge.studio.ui.components.SLASH_COMMANDS
@@ -155,6 +157,19 @@ fun ChatScreen(
         if (state.messages.isEmpty()) return@LaunchedEffect
         if (state.messages.last().role == "user") follow = true // sending always jumps to the bottom
         if (follow) listState.scrollToItem(bottomIndex)
+    }
+
+    // Opening a saved chat (or switching to another) lands on the NEWEST reply, not the top of the conversation.
+    // Item heights aren't known until they're laid out, so settle in a few passes: jump to the end, then push
+    // past whatever the first estimate missed.
+    LaunchedEffect(state.sessionId) {
+        follow = true
+        if (turns.isEmpty()) return@LaunchedEffect
+        repeat(4) {
+            listState.scrollToItem(bottomIndex)
+            listState.scrollBy(1_000_000f)
+            delay(70)
+        }
     }
 
     val mention = remember(draft.text, draft.selection) { findActiveMention(draft) }

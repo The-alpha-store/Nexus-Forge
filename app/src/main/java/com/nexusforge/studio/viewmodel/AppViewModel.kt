@@ -12,6 +12,7 @@ import com.nexusforge.studio.data.ChatExport
 import com.nexusforge.studio.data.core.Checkpoint
 import com.nexusforge.studio.data.core.Heuristics
 import com.nexusforge.studio.data.workspace.WorkspaceOps
+import com.nexusforge.studio.data.workspace.FullAccess
 import com.nexusforge.studio.data.AppSettings
 import com.nexusforge.studio.data.AppTab
 import com.nexusforge.studio.data.CapabilityFlags
@@ -130,6 +131,8 @@ data class AppUiState(
     val isAgentRunning: Boolean = false,
     val statusLabel: String = "Idle",
     val error: String? = null,
+    /** Whether Android's "All files access" is granted to this app. */
+    val fullAccessGranted: Boolean = false,
     val agentStep: Int = 0,
     val agentFilesTouched: Int = 0,
     val agentStartedAtMs: Long = 0L,
@@ -332,7 +335,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun engineFor(source: ProjectSource): WorkspaceEngine = when (source) {
         is ProjectSource.Sandbox -> SandboxWorkspaceEngine(getApplication(), source.projectId)
-        is ProjectSource.AttachedFolder -> RealFolderWorkspaceEngine(getApplication(), Uri.parse(source.treeUri), source.displayName)
+        is ProjectSource.AttachedFolder -> {
+            val uri = Uri.parse(source.treeUri)
+            // With "All files access" a picked folder is opened as a plain directory (fast, no SAF limits);
+            // otherwise it goes through the Storage Access Framework exactly as before.
+            val direct = FullAccess.directFolder(uri)
+            if (direct != null) {
+                val exports = java.io.File(getApplication<android.app.Application>().filesDir, "exports/device_${direct.absolutePath.hashCode()}").apply { mkdirs() }
+                SandboxWorkspaceEngine(direct, exports)
+            } else RealFolderWorkspaceEngine(getApplication(), uri, source.displayName)
+        }
+    }
+
+    /** Called when the app returns to the foreground: the user may just have flipped the All files access switch. */
+    fun recheckFullAccess() {
+        val granted = FullAccess.isGranted()
+        if (granted == _state.value.fullAccessGranted) return
+        _state.update { it.copy(fullAccessGranted = granted) }
+        _state.value.activeProject?.let { workspaceEngine = engineFor(it.source) }
+        refreshWorkspace()
     }
 
     // ---------- Navigation ----------

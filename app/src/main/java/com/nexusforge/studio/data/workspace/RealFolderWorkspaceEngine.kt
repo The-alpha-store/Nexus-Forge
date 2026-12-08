@@ -2,6 +2,7 @@ package com.nexusforge.studio.data.workspace
 
 import android.content.Context
 import android.net.Uri
+import com.nexusforge.studio.data.core.PathNorm
 import android.webkit.MimeTypeMap
 import androidx.documentfile.provider.DocumentFile
 import com.nexusforge.studio.data.FileNode
@@ -49,10 +50,11 @@ class RealFolderWorkspaceEngine(
     override fun locationLabel(): String = displayName
 
     private fun segments(path: String): List<String> {
-        val clean = path.trim().replace('\\', '/').trim('/')
+        // "." and "./x" mean the project root / a file inside it, as models habitually write them.
+        val clean = PathNorm.clean(path)
         if (clean.isBlank()) return emptyList()
         val parts = clean.split('/').filter { it.isNotBlank() }
-        require(parts.none { it == ".." || it == "." }) { "Path escapes the attached folder" }
+        require(parts.none { it == ".." }) { "Path escapes the attached folder" }
         return parts
     }
 

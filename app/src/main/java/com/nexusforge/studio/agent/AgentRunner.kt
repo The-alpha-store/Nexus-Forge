@@ -469,7 +469,12 @@ class AgentRunner(
         val denied = "Error: file access is disabled in the Settings capability toggles"
         return try {
             when (name) {
-                ToolRegistry.LIST_FILES -> Exec(engine.listFilesAsText(args.str("path")))
+                ToolRegistry.LIST_FILES -> {
+                    // Models often pass the project's own folder name as the path; that means "the root".
+                    val raw = args.str("path")
+                    val rootName = engine.locationLabel().trimEnd('/').substringAfterLast('/')
+                    Exec(engine.listFilesAsText(if (raw.trim().trim('/').equals(rootName, ignoreCase = true)) "" else raw))
+                }
                 ToolRegistry.SEARCH_FILES -> Exec(WorkspaceOps.search(engine, args.str("query"), args.str("path")))
                 ToolRegistry.READ_FILE -> {
                     if (!flags.fileReadWriteEnabled) return Exec(denied)
@@ -519,7 +524,9 @@ class AgentRunner(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Exec("Error executing $name: ${e.message}")
+            // A wrong path is the most common slip: show what IS at the top level so the next call can be right.
+            val hint = if (e is WorkspaceEngine.WorkspaceException && e.message.orEmpty().contains("not found", ignoreCase = true)) WorkspaceOps.rootHint(engine) else ""
+            Exec("Error executing $name: ${e.message}$hint")
         }
     }
 

@@ -107,6 +107,11 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: AppViewModel by viewModels()
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.recheckFullAccess() // picks up the All files access switch right after the user flips it
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // True edge-to-edge: content (and TopAppBar/NavigationBar's own background) draws under
@@ -132,6 +137,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+/** Opens Android's "All files access" screen for this app. */
+private fun openAllFilesAccess(context: android.content.Context) {
+    try {
+        context.startActivity(com.nexusforge.studio.data.workspace.FullAccess.settingsIntent(context))
+    } catch (e: Exception) {
+        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
     }
 }
 
@@ -404,6 +418,8 @@ private fun NexusForgeApp(viewModel: AppViewModel) {
                                 onToggleProvider = viewModel::setProviderEnabled,
                                 onToggleModel = viewModel::setModelEnabled,
                                 onSaveInstructions = viewModel::saveCustomInstructions,
+                                fullAccessGranted = state.fullAccessGranted,
+                                onRequestFullAccess = { openAllFilesAccess(shareContext) },
                                 onSetAgentMode = viewModel::setAgentMode,
                                 onSetThinking = viewModel::setThinkingLevel
                             )

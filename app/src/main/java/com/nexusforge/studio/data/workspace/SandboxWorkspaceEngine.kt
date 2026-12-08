@@ -5,6 +5,7 @@ import com.nexusforge.studio.data.FileNode
 import com.nexusforge.studio.data.WorkspaceStats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.nexusforge.studio.data.core.PathNorm
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
@@ -16,22 +17,28 @@ import java.util.zip.ZipOutputStream
  * run against a Sandbox project can ever touch, regardless of what path a model response asks
  * for — every path is canonicalized and checked against the root before any I/O happens.
  */
-class SandboxWorkspaceEngine(context: Context, projectId: String) : WorkspaceEngine {
+class SandboxWorkspaceEngine(
+    private val root: File,
+    private val exportDir: File
+) : WorkspaceEngine {
 
-    private val root = File(context.filesDir, "workspaces/$projectId").apply { mkdirs() }
-    private val exportDir = File(context.filesDir, "exports/$projectId").apply { mkdirs() }
+    /** The app's private sandbox for a project. */
+    constructor(context: Context, projectId: String) : this(
+        File(context.filesDir, "workspaces/$projectId").apply { mkdirs() },
+        File(context.filesDir, "exports/$projectId").apply { mkdirs() }
+    )
 
     override fun locationLabel(): String = root.absolutePath
 
     private fun safe(path: String, allowRoot: Boolean = false): File {
-        val clean = path.trim().replace('\\', '/')
+        // "." / "./x" / "/x" / the project's own absolute path are all fine: they are normalised to a relative path.
+        val clean = PathNorm.clean(path, root.absolutePath, root.canonicalPath)
         if (clean.isBlank()) {
+            // For read/write targets an empty path is still an error; for listing, the root is meant.
             require(allowRoot) { "Path cannot be empty" }
             return root.canonicalFile
         }
-        require(!clean.startsWith("/")) { "Absolute paths are not allowed" }
         require(!clean.split('/').any { it == ".." }) { "Parent traversal is not allowed" }
-        require(!clean.split('/').any { it.isBlank() || it == "." }) { "Invalid path" }
         val base = root.canonicalFile
         val result = File(base, clean).canonicalFile
         require(result.toPath().startsWith(base.toPath())) { "Path escapes the sandbox" }

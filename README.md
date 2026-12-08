@@ -21,6 +21,11 @@ on both sides and the better idea kept, then extended.
 - **Organizer**: deterministic project scan, one-tap cleanup wizard with undo, AI reorganize (analyze → plan → approve → execute), paste-a-dump importer.
 - **Chat**: grouped turns, folded "Explored" lines, live syntax-highlighted code cards, edit & resend, Continue, slash commands (`/review`, `/fix`, `/tests`…), `@file` mentions, project instructions (`NEXUS.md` / `AGENTS.md` / `CLAUDE.md`), Markdown export, context meter.
 
+## Folders and permissions
+Attach any folder with the system chooser. Turn on **Settings → Storage access → All files access** and attached
+folders are opened as plain directories (fast, no Storage Access Framework limits). Paths like `.`, `./src/x` and
+absolute paths are normalised, and a wrong path returns the project's top-level entries so the agent can self-correct.
+
 ## Design
 Composer card in the Copilot/Antigravity style (mode, model and thinking inside the card, context ring, gradient send),
 compact 13sp type, grouped inset Settings with segmented controls, slim status pill instead of stock snackbars,
