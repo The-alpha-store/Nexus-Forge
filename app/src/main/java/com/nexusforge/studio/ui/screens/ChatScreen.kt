@@ -1,6 +1,9 @@
 package com.nexusforge.studio.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import kotlinx.coroutines.flow.drop
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.background
@@ -151,12 +154,26 @@ fun ChatScreen(
 
     // Changes whenever the newest message grows: more text, or more code streamed into a file card.
     val tailSignature = state.messages.lastOrNull()?.let { m ->
-        m.text.length + m.toolChips.sumOf { (it.content?.length ?: 0) + it.status.ordinal + 1 }
+        m.text.length + m.reasoning.length + m.toolChips.sumOf { (it.content?.length ?: 0) + (it.detail?.length ?: 0) + it.status.ordinal + 1 }
     } ?: 0
-    LaunchedEffect(state.messages.size, tailSignature, state.isAgentRunning) {
+    LaunchedEffect(state.messages.size, tailSignature, state.isAgentRunning, pendingAssistant) {
         if (state.messages.isEmpty()) return@LaunchedEffect
         if (state.messages.last().role == "user") follow = true // sending always jumps to the bottom
         if (follow) listState.scrollToItem(bottomIndex)
+    }
+
+    // Like Claude: when the keyboard opens (or the input grows to several lines) the list area gets shorter.
+    // If the reader was at the bottom, slide the content up so the newest message stays right above the input.
+    val latestBottomIndex by rememberUpdatedState(bottomIndex)
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.layoutInfo.viewportSize.height }
+            .drop(1)
+            .collect {
+                if (follow && latestBottomIndex > 0) {
+                    listState.scrollToItem(latestBottomIndex)
+                    listState.scrollBy(1_000_000f)
+                }
+            }
     }
 
     // Opening a saved chat (or switching to another) lands on the NEWEST reply, not the top of the conversation.
@@ -193,10 +210,13 @@ fun ChatScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                    // Spacing lives on the items (top padding), not in the arrangement: an arrangement gap would also
+                    // sit in front of the end anchor and leave ~35dp of dead space under the newest message.
+                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 6.dp),
+                    verticalArrangement = Arrangement.Top
                 ) {
                     items(turns, key = { it.key }) { turn ->
+                      Box(Modifier.padding(top = if (turn.key == turns.first().key) 0.dp else 20.dp)) {
                         when (turn) {
                             is UserTurn -> UserBubble(
                                 turn.message.text,
@@ -219,10 +239,13 @@ fun ChatScreen(
                                 )
                             }
                         }
+                      }
                     }
                     if (pendingAssistant) {
                         item(key = "pending") {
-                            AssistantTurn(messages = emptyList(), isActive = true, canRetry = false, onRetry = onRetry, onAnswer = onAnswerQuestion)
+                            Box(Modifier.padding(top = 20.dp)) {
+                                AssistantTurn(messages = emptyList(), isActive = true, canRetry = false, onRetry = onRetry, onAnswer = onAnswerQuestion)
+                            }
                         }
                     }
                     item(key = "bottom") { Spacer(Modifier.height(1.dp)) }
