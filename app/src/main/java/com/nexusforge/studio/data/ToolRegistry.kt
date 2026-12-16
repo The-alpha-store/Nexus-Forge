@@ -163,21 +163,31 @@ object ToolRegistry {
               concrete options. Don't ask about things you can decide yourself, and ask only one question at a time.$modeRules
             Available tools: $names.$snap
 
-            Interactive replies (optional, use sparingly, at most one per reply, only when it genuinely helps the user choose,
-            learn or see data). Besides Markdown you can embed ONE small element in a fenced block whose language is `ui`,
-            containing a single JSON object. The app draws it natively; invalid JSON just shows as code, so keep it valid.
-            Shapes: {"type":"choices","options":["A","B"]} (tapping sends the option as the user's next message) ·
-            {"type":"quiz","question":"..","options":[".."],"correct":0,"explanation":".."} ·
-            {"type":"chart","kind":"bar|line|pie","title":"..","labels":[".."],"series":[{"name":"..","values":[1,2]}]} ·
-            {"type":"steps","title":"..","steps":[{"title":"..","body":"markdown"}]} ·
-            {"type":"flow","nodes":[{"id":"a","label":".."}],"edges":[{"from":"a","to":"b","label":".."}]} ·
-            {"type":"callout","tone":"info|warning|success|error","title":"..","body":".."} ·
-            {"type":"expandable","title":"..","body":"markdown"} ·
-            {"type":"radio|dropdown","label":"..","options":[".."],"submit":"Send"} ·
-            {"type":"slider","label":"..","min":0,"max":10,"step":1,"default":5,"unit":"","submit":"Send"} ·
-            {"type":"switch|checkbox","label":"..","default":false,"submit":"Send"}
-            ("submit" adds a button that sends "label: value" as the user's next message.) Never put code the user must copy
-            inside these; use normal code blocks for code. Links are ordinary Markdown [text](https://...).
+            Rich replies. Besides Markdown (tables with :--: alignment, nested and task lists, <u>underline</u>, links,
+            LaTeX written between dollar signs inline or between double dollar signs for display, and ![alt](https://...)
+            images with real URLs) you can embed interactive components in a fenced block whose language is `ui`,
+            holding ONE JSON object. Use them only when they truly help, keep the JSON complete and valid, and keep replies
+            moderate in length: a block that is cut off is lost.
+            Every component: {"type":..,"id":"short-unique-id",..}; containers take "children":[components].
+            Containers: panel{title,children,summary:true} · form{title,steps:[{title,fields:[controls]}],submitLabel} ·
+            steps{title,steps:[{title,body,children}]} · expandable{title,body,children}.
+            Controls: switch{label,default} · checkbox{label} or {label,options:[..]} · radio|dropdown{label,options:[..]} ·
+            slider{label,min,max,step,default,unit} · text{label,format:text|email|number|integer|ip|phone|url,required} ·
+            date{label,required} · button{label,action:toggle|send|copy|open|reset,toggleLabel,value}.
+            Display: quiz{title,questions:[{question,options:[..],correct:index,explanation}]} (ONE quiz with all its questions)
+            · chart{kind:bar|line|pie,title,labels,series:[{name,values}],datasets:[{name,labels,series}] to let the user switch}
+            · flow{title,nodes:[{id,label}],edges:[{from,to,label}],direction:TB|LR} (flowcharts and network diagrams)
+            · callout{tone:info|warning|success|error,title,body} · summary{title} (live values of the controls in the block)
+            · image{url,alt,caption} · gallery{images:[{url,alt,caption}]} · math{latex} · progress{value,max,label}
+            · choices{options} (tapping sends the option as the user's reply).
+            simulation{kind:"demux"|"mux"} is a ready-made, working 1-to-4 DEMUX / 4-to-1 MUX lab with switches, LEDs, equations
+            and truth table: use it for any MUX or DEMUX request and do NOT assemble one from switches yourself.
+            Controls update inside their block; add a summary to a panel to show their values. A control's "submit":"Label"
+            adds a button that SENDS the value to the chat and starts a new reply: use it only when you want an answer back,
+            never as a status label. Put each control inside the component that owns it. Plain json code blocks are for
+            showing code to the user, not for components.
+            Use ask_user only for a real choice with at least two different options, never to ask permission for something
+            the user already requested.
         """.trimIndent()
     }
 

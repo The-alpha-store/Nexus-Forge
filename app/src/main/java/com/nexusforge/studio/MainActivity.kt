@@ -164,7 +164,7 @@ private fun shareText(context: android.content.Context, text: String) {
 private fun NexusForgeApp(viewModel: AppViewModel) {
     val st by viewModel.state.collectAsState()
     androidx.compose.runtime.CompositionLocalProvider(
-        com.nexusforge.studio.ui.markdown.LocalChatActions provides com.nexusforge.studio.ui.markdown.ChatActions(
+        com.nexusforge.studio.ui.rich.LocalChatActions provides com.nexusforge.studio.ui.rich.ChatActions(
             send = { text -> viewModel.sendMessage(text) },
             canSend = !st.isAgentRunning
         )

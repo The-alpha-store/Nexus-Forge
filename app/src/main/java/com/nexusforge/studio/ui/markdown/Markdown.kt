@@ -1,12 +1,34 @@
 package com.nexusforge.studio.ui.markdown
 
+import kotlin.math.max
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.text.style.BaselineShift
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.nexusforge.studio.ui.rich.appendMathInline
+import com.nexusforge.studio.ui.rich.MAX_NESTED_DEPTH
+import com.nexusforge.studio.ui.rich.LocalIdPrefix
+import com.nexusforge.studio.ui.rich.LocalRichDepth
+import com.nexusforge.studio.ui.rich.GalleryBlockUi
+import com.nexusforge.studio.ui.rich.ImageBlockUi
+import com.nexusforge.studio.ui.rich.MathBlock
+import com.nexusforge.studio.ui.rich.EmbeddedJsonBlock
+import com.nexusforge.studio.ui.rich.RichBlockUi
+import com.nexusforge.studio.richcontent.Align
+import com.nexusforge.studio.richcontent.ParsedTable
+import com.nexusforge.studio.richcontent.RichBlock
+import com.nexusforge.studio.richcontent.RichContentParser
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.LocalTextStyle
-import com.nexusforge.studio.data.core.UrlPolicy
+import com.nexusforge.studio.richcontent.UrlPolicy
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -129,11 +151,12 @@ private fun LinkText(
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
     fontWeight: FontWeight? = null,
-    fontStyle: FontStyle? = null
+    fontStyle: FontStyle? = null,
+    textAlign: TextAlign? = null
 ) {
     val hasLinks = remember(text) { text.getStringAnnotations("URL", 0, text.length).isNotEmpty() }
     if (!hasLinks) {
-        Text(text = text, modifier = modifier, style = style, fontWeight = fontWeight, fontStyle = fontStyle)
+        Text(text = text, modifier = modifier, style = style, fontWeight = fontWeight, fontStyle = fontStyle, textAlign = textAlign)
         return
     }
     val uriHandler = LocalUriHandler.current
@@ -152,6 +175,7 @@ private fun LinkText(
         style = style,
         fontWeight = fontWeight,
         fontStyle = fontStyle,
+        textAlign = textAlign,
         onTextLayout = { layout = it }
     )
 }
@@ -199,7 +223,16 @@ private val INLINE_TOKEN = Regex(
         "|__(?=\\S)(.+?)(?<=\\S)__" +                                       // 6    __bold__
         "|~~(.+?)~~" +                                                       // 7    ~~strike~~
         "|(?<![*\\w])\\*(?=[^\\s*])([^*\\n]+?)(?<![\\s*])\\*(?![*\\w])" +      // 8    *italic*
-        "|(?<!\\w)_(?=[^\\s_])([^_\\n]+?)(?<![\\s_])_(?!\\w)"                  // 9    _italic_ (never inside snake_case)
+        "|(?<!\\w)_(?=[^\\s_])([^_\\n]+?)(?<![\\s_])_(?!\\w)" +                 // 9    _italic_ (never inside snake_case)
+        "|\\$\\$(.+?)\\$\\$" +                                                // 10   $$math$$ inside a line
+        "|\\$(?!\\s)([^$\\n]+?)(?<![\\s\\\\])\\$(?!\\d)" +                        // 11   $math$ (prices like "$5 and $6" are not math)
+        "|\\\\\\((.+?)\\\\\\)" +                                               // 12   \( math \)
+        "|(?i:<u>(.+?)</u>)" +                                               // 13   <u>underline</u>
+        "|(?i:<sub>(.+?)</sub>)" +                                           // 14   <sub>
+        "|(?i:<sup>(.+?)</sup>)" +                                           // 15   <sup>
+        "|(?i:<mark>(.+?)</mark>)" +                                         // 16   <mark>
+        "|(?i:<kbd>(.+?)</kbd>)" +                                           // 17   <kbd>
+        "|(?i:(<br\\s*/?>))"                                                // 18   <br>
 )
 
 /* -------------------------------------------------------------------------- */
@@ -341,6 +374,15 @@ private fun AnnotatedString.Builder.appendInline(line: String, codeBackground: C
             }
             g[8] != null -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { appendInline(g[8]!!.value, codeBackground, linkColor) }
             g[9] != null -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { appendInline(g[9]!!.value, codeBackground, linkColor) }
+            g[10] != null -> appendMathInline(g[10]!!.value)
+            g[11] != null -> appendMathInline(g[11]!!.value)
+            g[12] != null -> appendMathInline(g[12]!!.value)
+            g[13] != null -> withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)) { appendInline(g[13]!!.value, codeBackground, linkColor) }
+            g[14] != null -> withStyle(SpanStyle(baselineShift = BaselineShift.Subscript, fontSize = 0.75.em)) { append(g[14]!!.value) }
+            g[15] != null -> withStyle(SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.75.em)) { append(g[15]!!.value) }
+            g[16] != null -> withStyle(SpanStyle(background = Color(0x66FFD54F))) { appendInline(g[16]!!.value, codeBackground, linkColor) }
+            g[17] != null -> withStyle(SpanStyle(fontFamily = MonoFamily, background = codeBackground)) { append(" " + g[17]!!.value + " ") }
+            g[18] != null -> append("\n")
             else -> append(m.value)
         }
         cursor = m.range.last + 1
@@ -362,78 +404,69 @@ private fun bulletGlyph(indent: String, text: String): String {
     }
 }
 
+@Composable
+private fun TaskBox(checked: Boolean, onToggle: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(5.dp)
+    Box(
+        Modifier.padding(end = 8.dp, top = 2.dp).size(18.dp).clip(shape)
+            .background(if (checked) primary else Color.Transparent)
+            .border(1.5.dp, if (checked) primary else MaterialTheme.colorScheme.outline, shape)
+            .clickable(onClick = onToggle),
+        contentAlignment = Alignment.Center
+    ) {
+        if (checked) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(13.dp))
+    }
+}
+
 private fun bulletText(text: String): String {
     val trimmed = text.trim()
     return TASK_ITEM.find(trimmed)?.groupValues?.get(2) ?: trimmed
 }
 
-private class TableData(val header: List<String>, val rows: List<List<String>>, val consumed: Int)
-
-private val TABLE_SEPARATOR = Regex("^\\s*\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$")
-
-/** Splits a table row on pipes, except pipes inside `code`. */
-private fun splitTableRow(line: String): List<String> {
-    val trimmed = line.trim()
-    val cells = ArrayList<String>()
-    val cur = StringBuilder()
-    var inCode = false
-    for (ch in trimmed) {
-        when {
-            ch == '`' -> { inCode = !inCode; cur.append(ch) }
-            ch == '|' && !inCode -> { cells += cur.toString().trim(); cur.setLength(0) }
-            else -> cur.append(ch)
+@Composable
+private fun TableRowCells(cells: List<String>, aligns: List<Align>, widths: List<Dp>, header: Boolean, codeBackground: Color, linkColor: Color) {
+    Row {
+        cells.forEachIndexed { c, cell ->
+            Box(Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                LinkText(
+                    text = renderInline(cell, codeBackground, linkColor),
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (header) FontWeight.Bold else null,
+                    textAlign = when (aligns.getOrNull(c)) { Align.CENTER -> TextAlign.Center; Align.RIGHT -> TextAlign.End; else -> TextAlign.Start }
+                )
+            }
         }
     }
-    cells += cur.toString().trim()
-    var out: List<String> = cells
-    if (trimmed.startsWith("|") && out.isNotEmpty()) out = out.drop(1)
-    if (trimmed.endsWith("|") && out.isNotEmpty()) out = out.dropLast(1)
-    return out
 }
 
-/** A GitHub-style table starting at [start]: a header row, a |---|---| row, then body rows. */
-private fun parseTable(lines: List<String>, start: Int): TableData? {
-    if (start + 1 >= lines.size || !lines[start].contains('|')) return null
-    val separator = lines[start + 1]
-    if (!separator.contains('-') || !TABLE_SEPARATOR.matches(separator)) return null
-    val header = splitTableRow(lines[start])
-    if (header.isEmpty()) return null
-    val rows = ArrayList<List<String>>()
-    var i = start + 2
-    while (i < lines.size && lines[i].isNotBlank() && lines[i].contains('|')) {
-        rows += splitTableRow(lines[i])
-        i++
-    }
-    return TableData(header, rows, i - start)
-}
-
+/**
+ * A table that fits the screen: column widths follow the longest cell, are shrunk proportionally to the available
+ * width (cell text wraps), and only scroll sideways when there are so many columns that even the minimum width
+ * wouldn't fit. Column alignment comes from the separator row (:--  :-:  --:).
+ */
 @Composable
-private fun MarkdownTable(table: TableData, codeBackground: Color, linkColor: Color) {
-    val columns = table.header.size
-    val widths = (0 until columns).map { c ->
-        val longest = (listOf(table.header) + table.rows).maxOf { (it.getOrNull(c) ?: "").length }
-        (longest.coerceIn(5, 32) * 7 + 28).dp
-    }
+private fun MarkdownTable(table: ParsedTable, codeBackground: Color, linkColor: Color) {
     val outline = MaterialTheme.colorScheme.outline
-    val shape = RoundedCornerShape(8.dp)
-    Column(
-        Modifier
-            .padding(vertical = 6.dp)
-            .clip(shape)
-            .border(1.dp, outline, shape)
-            .horizontalScroll(rememberScrollState())
-    ) {
-        for ((r, row) in (listOf(table.header) + table.rows).withIndex()) {
-            if (r > 0) HorizontalDivider(color = outline.copy(alpha = 0.6f))
-            Row(Modifier.background(if (r == 0) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)) {
-                for (c in 0 until columns) {
-                    Box(Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                        LinkText(
-                            text = renderInline(row.getOrNull(c) ?: "", codeBackground, linkColor),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (r == 0) FontWeight.Bold else null
-                        )
-                    }
+    val shape = RoundedCornerShape(10.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        val prefs = (0 until table.columns).map { c ->
+            val longest = (listOf(table.header) + table.rows).maxOf { (it.getOrNull(c) ?: "").length }
+            (longest.coerceIn(4, 34) * 7 + 24).toFloat()
+        }
+        val total = prefs.sum()
+        val avail = maxWidth.value
+        val widths: List<Dp> = if (total <= avail) prefs.map { (it * avail / total).dp }
+        else prefs.map { max(84f, it * avail / total).dp }
+        Column(
+            Modifier.clip(shape).border(1.dp, outline.copy(alpha = 0.7f), shape).horizontalScroll(rememberScrollState())
+        ) {
+            Box(Modifier.background(MaterialTheme.colorScheme.surfaceVariant)) { TableRowCells(table.header, table.aligns, widths, true, codeBackground, linkColor) }
+            table.rows.forEachIndexed { r, row ->
+                HorizontalDivider(color = outline.copy(alpha = 0.5f))
+                Box(Modifier.background(if (r % 2 == 1) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f) else Color.Transparent)) {
+                    TableRowCells(row, table.aligns, widths, false, codeBackground, linkColor)
                 }
             }
         }
@@ -450,30 +483,28 @@ fun MarkdownText(
     modifier: Modifier = Modifier,
     isStreaming: Boolean = false
 ) {
-    val blocks = remember(raw) {
-        splitMarkdownBlocks(raw)
-    }
+    val blocks = remember(raw) { RichContentParser.splitBlocks(raw) }
+    val depth = LocalRichDepth.current
+    val prefix = LocalIdPrefix.current
 
-    val codeBackground =
-        MaterialTheme.colorScheme.onSurface.copy(
-            alpha = 0.10f
-        )
+    val codeBackground = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
 
-    Column(
-        modifier = modifier
-    ) {
-
-        for (block in blocks) {
-
+    Column(modifier = modifier) {
+        blocks.forEachIndexed { index, block ->
             when (block) {
+                is RichBlock.Markdown -> MarkdownTextBlock(
+                    content = block.text,
+                    codeBackground = codeBackground,
+                    linkColor = MaterialTheme.colorScheme.primary
+                )
 
-                is MdBlock.Code -> {
-
-                    val live = isStreaming && block.isOpen
-
-                    if (block.language.equals("ui", ignoreCase = true)) {
-                        // An interactive component (choices, quiz, chart…): validated JSON, drawn natively.
-                        UiBlock(block.code, open = live)
+                is RichBlock.Code -> {
+                    val live = isStreaming && block.open
+                    if (depth > 0 && !live && block.language.equals("json", ignoreCase = true)) {
+                        // Inside a component body a JSON fence may really be a component (the model nests them that way).
+                        CompositionLocalProvider(LocalIdPrefix provides prefix + "b" + index + "/") {
+                            EmbeddedJsonBlock(block.code, block.language, displayLanguage(block.language))
+                        }
                     } else {
                         CodeCard(
                             code = block.code,
@@ -487,14 +518,19 @@ fun MarkdownText(
                     }
                 }
 
-                is MdBlock.Text -> {
-
-                    MarkdownTextBlock(
-                        content = block.content,
-                        codeBackground = codeBackground,
-                        linkColor = MaterialTheme.colorScheme.primary
-                    )
+                is RichBlock.Ui -> {
+                    val live = isStreaming && block.open
+                    if (depth >= MAX_NESTED_DEPTH) {
+                        CodeCard(code = block.raw, language = "json", title = "JSON", showShare = false, modifier = Modifier.padding(vertical = 4.dp))
+                    } else {
+                        CompositionLocalProvider(LocalIdPrefix provides prefix + "b" + index + "/") { RichBlockUi(block.raw, open = live) }
+                    }
                 }
+
+                is RichBlock.DisplayMath -> MathBlock(block.expr)
+
+                is RichBlock.Images ->
+                    if (block.images.size == 1) ImageBlockUi(block.images[0]) else GalleryBlockUi(block.images)
             }
         }
     }
@@ -552,7 +588,7 @@ private fun MarkdownTextBlock(
                     HORIZONTAL_RULE.matches(rawLine)
 
                 
-                val table = if (rawLine.contains('|')) parseTable(lines, index) else null
+                val table = if (rawLine.contains('|')) RichContentParser.parseTable(lines, index) else null
 
                 when {
 
@@ -644,29 +680,31 @@ private fun MarkdownTextBlock(
                                 Alignment.Top
                         ) {
 
-                            Text(
-                                text = bulletGlyph(bullet.groupValues[1], bullet.groupValues[3]),
-                                style =
-                                    MaterialTheme.typography
-                                        .bodyMedium,
-                                modifier =
-                                    Modifier.padding(
-                                        end = 8.dp
-                                    )
-                            )
-
-                            LinkText(
-                                text = renderInline(
-                                    bulletText(bullet.groupValues[3]),
-                                    codeBackground,
-                                linkColor
-                                ),
-                                style =
-                                    MaterialTheme.typography
-                                        .bodyMedium,
-                                modifier =
-                                    Modifier.weight(1f)
-                            )
+                            val task = TASK_ITEM.find(bullet.groupValues[3].trim())
+                            if (task != null) {
+                                // A real, tappable checkbox. Its state is the reader's, not the text's.
+                                var checked by rememberSaveable(bullet.groupValues[3]) { mutableStateOf(task.groupValues[1].isNotBlank()) }
+                                TaskBox(checked) { checked = !checked }
+                                LinkText(
+                                    text = renderInline(bulletText(bullet.groupValues[3]), codeBackground, linkColor),
+                                    style = if (checked) MaterialTheme.typography.bodyMedium.copy(
+                                        textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ) else MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            } else {
+                                Text(
+                                    text = bulletGlyph(bullet.groupValues[1], bullet.groupValues[3]),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(end = 8.dp)
+                                )
+                                LinkText(
+                                    text = renderInline(bulletText(bullet.groupValues[3]), codeBackground, linkColor),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
 
@@ -720,52 +758,42 @@ private fun MarkdownTextBlock(
 
                     quote != null -> {
 
+                        // Consecutive "> " lines are ONE quote (the last line may be an attribution like "— Author").
+                        val quoteLines = ArrayList<String>()
+                        quoteLines += quote.groupValues[1]
+                        while (index + 1 < lines.size) {
+                            val next = QUOTE_LINE.matchEntire(lines[index + 1]) ?: break
+                            quoteLines += next.groupValues[1]
+                            index++
+                        }
+
                         Surface(
-                            color =
-                                MaterialTheme.colorScheme
-                                    .surfaceVariant,
-                            shape =
-                                RoundedCornerShape(6.dp),
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        top = 3.dp,
-                                        bottom = 2.dp
-                                    )
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(6.dp),
+                            modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 2.dp)
                         ) {
-
-                            Row(
-                                modifier = Modifier.height(IntrinsicSize.Min),
-                                verticalAlignment =
-                                    Alignment.Top
-                            ) {
-
+                            Row(modifier = Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
                                 Surface(
-                                    color =
-                                        MaterialTheme.colorScheme
-                                            .primary,
-                                    modifier =
-                                        Modifier.width(3.dp).fillMaxHeight()
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.width(3.dp).fillMaxHeight()
                                 ) {}
-
-                                LinkText(
-                                    text = renderInline(
-                                        quote.groupValues[1],
-                                        codeBackground,
-                                linkColor
-                                    ),
-                                    modifier =
-                                        Modifier.padding(
-                                            horizontal = 10.dp,
-                                            vertical = 8.dp
-                                        ),
-                                    style =
-                                        MaterialTheme.typography
-                                            .bodyMedium,
-                                    fontStyle =
-                                        FontStyle.Italic
-                                )
+                                Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    for (ql in quoteLines) {
+                                        val t = ql.trimStart()
+                                        val attribution = t.startsWith("—") || t.startsWith("– ") || t.startsWith("-- ")
+                                        if (ql.isBlank()) {
+                                            Spacer(Modifier.height(4.dp))
+                                        } else {
+                                            LinkText(
+                                                text = renderInline(ql, codeBackground, linkColor),
+                                                modifier = Modifier.fillMaxWidth(),
+                                                style = if (attribution) MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant) else MaterialTheme.typography.bodyMedium,
+                                                fontStyle = if (attribution) null else FontStyle.Italic,
+                                                textAlign = if (attribution) TextAlign.End else null
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

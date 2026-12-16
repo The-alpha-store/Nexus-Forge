@@ -26,6 +26,7 @@ import com.nexusforge.studio.data.core.LineDiff
 import com.nexusforge.studio.data.core.ReasoningPolicy
 import com.nexusforge.studio.data.workspace.WorkspaceEngine
 import com.nexusforge.studio.data.workspace.WorkspaceOps
+import com.nexusforge.studio.richcontent.RichContentParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
@@ -302,12 +303,31 @@ class AgentRunner(
                 ch.context(ch.apiMessages().sumOf { (it.content?.length ?: 0) + (it.toolCalls?.sumOf { c -> c.function.arguments.length } ?: 0) })
 
                 if (toolCalls.isEmpty()) {
-                    // The reply was cut off by the output limit: ask for the rest instead of leaving a sentence hanging.
-                    if (finishReason == "length" && reply.isNotBlank() && lengthContinues < MAX_LENGTH_CONTINUES) {
+                    // The reply was cut off. Providers report that in different words ("length", "MAX_TOKENS"…), and some
+                    // just stop; a text that ends INSIDE a fenced block is truncated whatever the reason says.
+                    val reason = finishReason?.lowercase().orEmpty()
+                    val lengthCut = reason == "length" || reason.contains("max_tokens") || reason.contains("max-tokens") || reason.contains("max_output")
+                    val (trimmed, openFence) = RichContentParser.withoutOpenFence(reply)
+                    if ((lengthCut || openFence) && reply.isNotBlank() && lengthContinues < MAX_LENGTH_CONTINUES) {
                         lengthContinues++
                         ch.status("Continuing…")
-                        ch.apiMessages().add(ChatMessage(role = "user", content = Heuristics.NUDGE_PREFIX + "Continue directly from where you stopped, without repeating earlier text."))
+                        if (openFence) {
+                            // Continuing mid-JSON from a NEW message would glue two halves into broken data. Drop the
+                            // half-written block everywhere and ask for it again, whole.
+                            ch.update(assistant.id) { it.copy(text = trimmed) }
+                            val history = ch.apiMessages()
+                            history[history.lastIndex] = history.last().copy(content = trimmed.ifBlank { "…" })
+                            ch.apiMessages().add(ChatMessage(role = "user", content = Heuristics.NUDGE_PREFIX +
+                                "Your last message was cut off inside an unfinished code or ui block. Re-send ONLY that block, complete and valid, then carry on. If it is large, make it smaller."))
+                        } else {
+                            ch.apiMessages().add(ChatMessage(role = "user", content = Heuristics.NUDGE_PREFIX + "Continue directly from where you stopped, without repeating earlier text."))
+                        }
                         continue
+                    }
+                    if (lengthCut || openFence) {
+                        ch.update(assistant.id) {
+                            it.copy(text = (if (openFence) trimmed else it.text) + "\n\n_This reply was cut off by the model's output limit. Tap Continue, or raise \"Max output tokens\" in Settings._")
+                        }
                     }
                     // Said it would change files, then ended its turn: tell it (once or twice) to go ahead.
                     if (ranTools && nudges < MAX_NUDGES_PER_RUN && ch.allowNudge() && Heuristics.looksLikeUnfinishedWork(reply)) {
@@ -328,6 +348,7 @@ class AgentRunner(
                     var before: String? = null
                     var after: String? = null
                     var newPath: String? = null
+                    var dropChip = false
 
                     val result: String = when {
                         name !in offeredNames -> "Error: the tool \"$name\" is not available right now" +
@@ -337,6 +358,11 @@ class AgentRunner(
                                 ", so nothing was done. Make the call smaller: split the file into several files, or use patch_file for edits."
                         name in ToolRegistry.MUTATING && ch.mode() == AgentMode.PLAN && !ch.planApproved ->
                             "Error: this chat is in plan mode and no plan has been approved yet. Call propose_plan first and wait for \"approved\"."
+                        // A "question" with fewer than two real options is just the model asking permission. Don't show a card.
+                        name == ToolRegistry.ASK_USER && parseStrings(args, "options", 4).size < 2 -> {
+                            dropChip = true
+                            "No question was shown: ask_user needs at least two genuinely different options. The request was clear, so decide yourself and carry on."
+                        }
                         interactive -> {
                             ch.status("Waiting for your answer…")
                             val answer = awaitAnswer()
@@ -365,6 +391,7 @@ class AgentRunner(
                         else -> null
                     }
                     ch.update(assistant.id) { msg ->
+                        if (dropChip) msg.copy(toolChips = msg.toolChips.filterNot { it.callKey == key }) else
                         msg.copy(toolChips = msg.toolChips.map { chip ->
                             if (chip.callKey != key) chip else chip.copy(
                                 status = if (failedCall) ToolStatus.ERROR else ToolStatus.DONE,

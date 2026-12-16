@@ -1,34 +1,54 @@
-# Interactive blocks in replies
+# Rich replies: Markdown and interactive components
 
-A reply can embed ONE small interactive element in a fenced block whose language is `ui`. The block holds a single
-JSON object. The model only supplies data; the app validates it (unknown types, oversized or malformed JSON are
-rejected) and draws it with native Compose. A block that doesn't validate is shown as an ordinary code card.
-Nothing in a block is ever executed, and only http/https/mailto links can be opened.
+## Markdown
+Headings, **bold**, *italic*, ~~strike~~, `<u>underline</u>`, `<sub>`, `<sup>`, `<mark>`, `<kbd>`, `<br>`, inline code,
+fenced code (copy / share / collapse), tappable links, nested ordered and unordered lists, **tappable task lists**,
+blockquotes (consecutive `>` lines are one quote; a final "— Author" line is an attribution), horizontal rules,
+**tables** (alignment from `:--` `:-:` `--:`, cells wrap, columns shrink to fit the screen), LaTeX (`$x_i^2$`, `$$ … $$`,
+`\( … \)`, `\[ … \]`), images `![alt](https://…)` (consecutive images become a swipeable gallery; tap to zoom).
 
-| type | purpose | fields |
-|---|---|---|
-| `choices` | tap-to-reply options; the tapped text is sent as your next message | `options` (max 8) |
-| `quiz` | question with instant feedback | `question`, `options`, `correct` (index), `explanation` |
-| `chart` | bar / line / pie | `kind`, `title`, `labels`, `series:[{name,values}]` |
-| `steps` | step-by-step walkthrough with Back/Next | `title`, `steps:[{title,body}]` (body is Markdown) |
-| `flow` | flow diagram (layers by dependency) | `nodes:[{id,label}]`, `edges:[{from,to,label}]` |
-| `callout` | info / warning / success / error note | `tone`, `title`, `body` |
-| `expandable` | collapsible section | `title`, `body`, `open` |
-| `radio`, `dropdown` | pick one | `label`, `options`, optional `submit` |
-| `slider` | pick a number | `label`, `min`, `max`, `step`, `default`, `unit`, optional `submit` |
-| `switch`, `checkbox` | yes/no | `label`, `default`, optional `submit` |
-| `button` | `action`: `send` (value is sent as a message), `copy`, or `open` (safe URL) | `label`, `action`, `value` |
+LaTeX is rendered natively (no WebView): Greek letters, `\frac`, `\sqrt`, sub/superscripts, `\bar` / `\overline`,
+sums/products/integrals, logic and relation symbols, `\text{}`, `\left … \right`. Display equations draw real stacked
+fractions; inline fractions flatten to a⁄b. Unknown macros degrade to their name instead of failing.
 
-`submit` adds a button that sends `"<label>: <value>"` as your next message, so the model can act on the answer.
-Component state (a selected answer, a slider position) survives scrolling and streaming.
-
-## Try it
-Ask: "Quiz me on Kotlin coroutines", "Show me a bar chart of these numbers", "Walk me through setting this up step by
-step", or "Let me pick between options A and B". Example of what the model sends:
+## Components (one schema, version 1)
+A reply embeds a component in a fenced block whose language is `ui`, holding ONE JSON object:
 
     ```ui
-    {"type":"choices","options":["Refactor first","Add tests first","Just fix the bug"]}
+    {"type":"panel","id":"net","title":"Network","summary":true,"children":[
+      {"type":"switch","id":"wifi","label":"Wi-Fi","default":true},
+      {"type":"radio","id":"proto","label":"Protocol","options":["TCP","UDP"]},
+      {"type":"slider","id":"bw","label":"Bandwidth","min":0,"max":100,"unit":"Mbps"}]}
     ```
 
-## Not included (needs new dependencies)
-Inline images (Coil), LaTeX (a math renderer), maps and video. They can be added later as separate, deliberate changes.
+Every component has a `type`, an optional `"v": 1`, an `id` (generated deterministically if missing, made unique if
+repeated), validated properties, and optional `children`. Containers can nest up to 4 levels (80 components per block).
+Plain ```json fences are code, never components, except inside a component body, where one that validates is rendered.
+
+| group | types |
+|---|---|
+| containers | `panel`, `form` (multi-step, validation, submission summary), `steps`, `expandable` |
+| controls | `switch`, `checkbox` (single or `options` group), `radio`, `dropdown`, `slider`, `text` (`format`: text, email, number, integer, ip, phone, url), `date`, `button` (`toggle`, `send`, `copy`, `open`, `reset`), `choices` |
+| display | `quiz`, `chart` (bar / line / pie, several series, `datasets` to switch), `flow` (flowcharts and network diagrams), `callout`, `summary`, `image`, `gallery`, `math`, `progress`, `markdown` |
+| labs | `simulation` with `kind: "demux"` or `"mux"` |
+
+Aliases such as `select`, `toggle`, `accordion`, `line_chart`, `network_diagram`, `latex` map onto these.
+Chart data may be `series`, chart.js-style `datasets`, `{label,value}` pairs or plain `values`.
+
+### Behaviour
+* Controls update inside their block. A `summary` (or `"summary": true` on a panel) shows their live values.
+* `"submit": "Label"` on a control adds a button that **sends the value to the chat** and starts a new reply. Nothing is sent otherwise.
+* `form`: required fields and formats are validated per step; Next / Submit are blocked until fields are valid; submitting shows a local summary (optionally "Send to chat" with `"sendToChat": true`).
+* `quiz`: several questions, previous / next, jump dots, answers kept while navigating, submit only when everything is answered, score, per-question explanations, review, restart.
+* `simulation` / `demux`: switches **D**, **S1**, **S0**; outputs computed locally from `Y0 = D·S1'·S0'`, `Y1 = D·S1'·S0`, `Y2 = D·S1·S0'`, `Y3 = D·S1·S0`; all eight truth-table rows (current row highlighted), explanation of each state, auto demo and reset.
+* State lives in a per-block store keyed by stable component ids, so it survives streaming tokens, scrolling and rotation. Two blocks never share state.
+* A block that is still streaming shows "Preparing interactive block…" and is only parsed once complete. A payload that fails validation is shown as a code card with the reason.
+
+### Safety
+Only the types above are rendered; everything else is rejected. Nothing in a payload is ever executed. Strings and lists are
+size-limited, numbers must be finite, image URLs must be `https`, links may only be `http`, `https` or `mailto`, form
+formats are named (no model-supplied regular expressions).
+
+## Tests
+* `./gradlew testDebugUnitTest`: parsing, schema validation, nesting, aliases, id stability, state preservation, streaming of partial payloads, tables, LaTeX, form rules, quiz engine, DEMUX / MUX logic.
+* `./gradlew connectedDebugAndroidTest` (device or emulator): interaction tests for the Compose components in `app/src/androidTest`.

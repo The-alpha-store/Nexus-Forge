@@ -9,19 +9,12 @@ import androidx.compose.ui.unit.sp
 import com.nexusforge.studio.R
 
 /** Bundled fonts: code looks like code on every device, and the UI doesn't depend on the OEM's default font. */
-val MonoFamily = FontFamily(
-    Font(R.font.jetbrains_mono, FontWeight.Normal),
-    Font(R.font.jetbrains_mono, FontWeight.Medium),
-    Font(R.font.jetbrains_mono, FontWeight.SemiBold),
-    Font(R.font.jetbrains_mono, FontWeight.Bold)
-)
+// The bundled files are static, regular-weight fonts. Declaring them for Medium/SemiBold/Bold too made Compose
+// believe real bold faces existed, so it never synthesized bold and headings/bold text rendered as regular.
+// Declare only what the file is and Compose fakes the heavier weights.
+val MonoFamily = FontFamily(Font(R.font.jetbrains_mono, FontWeight.Normal))
 
-val UiFamily = FontFamily(
-    Font(R.font.plus_jakarta_sans, FontWeight.Normal),
-    Font(R.font.plus_jakarta_sans, FontWeight.Medium),
-    Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
-    Font(R.font.plus_jakarta_sans, FontWeight.Bold)
-)
+val UiFamily = FontFamily(Font(R.font.plus_jakarta_sans, FontWeight.Normal))
 
 val NexusTypography = Typography(
     titleLarge = TextStyle(fontFamily = UiFamily, fontWeight = FontWeight.SemiBold, fontSize = 20.sp),

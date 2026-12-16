@@ -162,7 +162,7 @@ fun UserBubble(text: String, modifier: Modifier = Modifier, onEdit: (() -> Unit)
                         if (isLong) {
                             Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    if (expanded) "${text.length} characters" else "${text.lines().size} lines · ${text.length} characters",
+                                    if (expanded) "${text.length} characters" else text.lines().size.let { n -> "$n ${if (n == 1) "line" else "lines"} · ${text.length} characters" },
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f)
                                 )
