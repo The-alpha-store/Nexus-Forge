@@ -1,5 +1,6 @@
 package com.nexusforge.studio
 
+import androidx.compose.material.icons.filled.MoreVert
 import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -131,7 +132,7 @@ class MainActivity : ComponentActivity() {
                 controller.isAppearanceLightStatusBars = !useDarkTheme
                 controller.isAppearanceLightNavigationBars = !useDarkTheme
             }
-            NexusForgeTheme(themeMode = state.settings?.themeMode ?: ThemeMode.SYSTEM) {
+            NexusForgeTheme(themeMode = state.settings?.themeMode ?: ThemeMode.SYSTEM, palette = com.nexusforge.studio.ui.theme.PaletteId.parse(state.settings?.palette)) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     NexusForgeApp(viewModel)
                 }
@@ -163,11 +164,15 @@ private fun shareText(context: android.content.Context, text: String) {
 @Composable
 private fun NexusForgeApp(viewModel: AppViewModel) {
     val st by viewModel.state.collectAsState()
+    val liveState = androidx.compose.runtime.remember(viewModel.componentStore) {
+        com.nexusforge.studio.ui.richcontent.LiveState(viewModel.componentStore)
+    }
     androidx.compose.runtime.CompositionLocalProvider(
-        com.nexusforge.studio.ui.rich.LocalChatActions provides com.nexusforge.studio.ui.rich.ChatActions(
+        com.nexusforge.studio.ui.markdown.LocalChatActions provides com.nexusforge.studio.ui.markdown.ChatActions(
             send = { text -> viewModel.sendMessage(text) },
             canSend = !st.isAgentRunning
-        )
+        ),
+        com.nexusforge.studio.ui.richcontent.LocalLiveState provides liveState
     ) { NexusForgeAppBody(viewModel) }
 }
 
@@ -315,6 +320,20 @@ private fun NexusForgeAppBody(viewModel: AppViewModel) {
                         scrolledContainerColor = MaterialTheme.colorScheme.background
                     ),
                     actions = {
+                        val overflow: @Composable () -> Unit = {
+                            var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                            androidx.compose.foundation.layout.Box {
+                                IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
+                                androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                                    listOf(AppTab.HISTORY, AppTab.SETTINGS).forEach { tab ->
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text(tab.label) },
+                                            onClick = { open = false; viewModel.selectTab(tab) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         if (state.currentTab == AppTab.CHAT) {
                             if (state.messages.isNotEmpty()) {
                                 IconButton(onClick = {
@@ -331,6 +350,7 @@ private fun NexusForgeAppBody(viewModel: AppViewModel) {
                                 Icon(Icons.Default.Add, contentDescription = "New chat")
                             }
                         }
+                        if (!isWide) overflow()
                     }
                 )
             },
@@ -339,7 +359,7 @@ private fun NexusForgeAppBody(viewModel: AppViewModel) {
                     Column {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                         NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
-                            tabs.forEach { (tab, icon) ->
+                            tabs.filter { it.first != AppTab.HISTORY && it.first != AppTab.SETTINGS }.forEach { (tab, icon) ->
                                 NavigationBarItem(
                                     selected = state.currentTab == tab,
                                     onClick = { viewModel.selectTab(tab) },
@@ -388,7 +408,9 @@ private fun NexusForgeAppBody(viewModel: AppViewModel) {
                                 onOpenFileTree = viewModel::openFileTreeSheet,
                                 onContinue = viewModel::continueTurn, onUndo = viewModel::undoRun,
                                 onSetMode = viewModel::setAgentMode, onSetThinking = viewModel::setThinkingLevel,
-                                onShareChat = { shareText(shareContext, viewModel.exportChatMarkdown()) }
+                                onShareChat = { shareText(shareContext, viewModel.exportChatMarkdown()) },
+                                onAttachImages = viewModel::attachImages, onRemovePendingImage = viewModel::removePendingImage,
+                                onAttachFiles = viewModel::attachFiles, onRemovePendingFile = viewModel::removePendingFile
                             )
                         }
                         Row(Modifier.weight(0.42f)) {
@@ -405,7 +427,9 @@ private fun NexusForgeAppBody(viewModel: AppViewModel) {
                                 onOpenFileTree = viewModel::openFileTreeSheet,
                                 onContinue = viewModel::continueTurn, onUndo = viewModel::undoRun,
                                 onSetMode = viewModel::setAgentMode, onSetThinking = viewModel::setThinkingLevel,
-                                onShareChat = { shareText(shareContext, viewModel.exportChatMarkdown()) }
+                                onShareChat = { shareText(shareContext, viewModel.exportChatMarkdown()) },
+                                onAttachImages = viewModel::attachImages, onRemovePendingImage = viewModel::removePendingImage,
+                                onAttachFiles = viewModel::attachFiles, onRemovePendingFile = viewModel::removePendingFile
                             )
                             AppTab.WORKSPACE -> WorkspaceHost(state, viewModel, onAttachFolder = { folderPicker.launch(null) }, onImportZip = { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) })
                             AppTab.ORGANIZER -> OrganizerHost(state, viewModel)
@@ -423,6 +447,7 @@ private fun NexusForgeAppBody(viewModel: AppViewModel) {
                                 onSaveGeneration = viewModel::saveGenerationParams,
                                 onOpenProjectPicker = viewModel::openProjectPicker,
                                 onSetThemeMode = viewModel::setThemeMode,
+                                onSetPalette = viewModel::setPalette,
                                 onSelectModel = viewModel::selectModel,
                                 onAddProvider = { viewModel.requestAddProvider() },
                                 onEditProvider = viewModel::requestEditProvider,

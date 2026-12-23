@@ -1,5 +1,11 @@
 package com.nexusforge.studio.ui.screens
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.foundation.BorderStroke
 import kotlinx.coroutines.flow.drop
 import androidx.compose.runtime.snapshotFlow
@@ -126,8 +132,32 @@ fun ChatScreen(
     onUndo: (String) -> Unit = {},
     onSetMode: (AgentMode) -> Unit = {},
     onSetThinking: (String) -> Unit = {},
-    onShareChat: () -> Unit = {}
+    onShareChat: () -> Unit = {},
+    onAttachImages: (List<android.net.Uri>) -> Unit = {},
+    onRemovePendingImage: (String) -> Unit = {},
+    onAttachFiles: (List<android.net.Uri>) -> Unit = {},
+    onRemovePendingFile: (String) -> Unit = {}
 ) {
+    var showAttachSheet by remember { mutableStateOf(false) }
+    val filePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris -> onAttachFiles(uris) }
+    val imagePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(com.nexusforge.studio.attachments.ImageRules.MAX_IMAGES)
+    ) { uris -> onAttachImages(uris) }
+    if (showAttachSheet) {
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showAttachSheet = false }) {
+            AttachOption(androidx.compose.material.icons.Icons.Default.AddPhotoAlternate, "Photos", "Pictures the model can look at") {
+                showAttachSheet = false
+                imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+            AttachOption(androidx.compose.material.icons.Icons.Default.AttachFile, "Files & ZIP", "Code, XML, Gradle, text — or a .zip opened as a project") {
+                showAttachSheet = false
+                filePicker.launch(arrayOf("*/*"))
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp))
+        }
+    }
     var draft by remember { mutableStateOf(TextFieldValue("")) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -220,6 +250,7 @@ fun ChatScreen(
                         when (turn) {
                             is UserTurn -> UserBubble(
                                 turn.message.text,
+                                attachments = turn.message.attachments, files = turn.message.files,
                                 onEdit = if (state.isAgentRunning) null else ({ editing = turn.message.id to turn.message.text }),
                                 showEditButton = turn.key == turns.lastOrNull { it is UserTurn }?.key
                             )
@@ -306,12 +337,16 @@ fun ChatScreen(
             modelReady = isReady,
             onPickModel = onOpenProviderPicker,
             contextTokens = state.contextTokens,
+            onAttach = { showAttachSheet = true },
+            hasAttachments = state.pendingImages.isNotEmpty() || state.pendingFiles.isNotEmpty(),
             onMention = {
                 val t = draft.text
                 val ins = if (t.isEmpty() || t.last().isWhitespace()) "@" else " @"
                 draft = TextFieldValue(t + ins, TextRange((t + ins).length))
             },
             topStrip = {
+                if (state.pendingImages.isNotEmpty()) com.nexusforge.studio.ui.components.PendingImageStrip(state.pendingImages, onRemovePendingImage)
+                com.nexusforge.studio.ui.components.PendingFileStrip(state.pendingFiles, onRemovePendingFile)
                 Row(Modifier.padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ProjectChip(
                         name = state.activeProject?.name ?: "Pick a project",
@@ -418,65 +453,61 @@ private fun ProjectChip(name: String, isAttached: Boolean, onClick: () -> Unit) 
 
 @Composable
 private fun EmptyChatHint(modifier: Modifier = Modifier, projectName: String?, modelLabel: String?, onSuggestionSelected: (String) -> Unit) {
-    Column(
-        modifier.fillMaxSize().padding(horizontal = 22.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        com.nexusforge.studio.ui.components.NexusMark(size = 60.dp)
-        Text("What are we building?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 14.dp))
-        Text(
-            buildString {
-                append(projectName ?: "No project selected")
-                if (!modelLabel.isNullOrBlank()) append("  ·  ").append(modelLabel)
-            },
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp)
-        )
-        Text(
-            "Ask in plain language, type @ to point at a file, or / for ready-made prompts.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.padding(bottom = 18.dp)
-        )
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth()
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.widthIn(max = 560.dp).fillMaxWidth()
+                .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 24.dp)
         ) {
-            items(HERO_SUGGESTIONS) { suggestion ->
-                HeroCard(suggestion) { onSuggestionSelected(suggestion.prompt) }
+            com.nexusforge.studio.ui.components.NexusMark(size = 40.dp)
+            Text(com.nexusforge.studio.ui.theme.Greeting.forHour(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 16.dp))
+            Text(
+                if (projectName == null) "Pick a project above, then describe the change." else "Describe a change to $projectName.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp, bottom = 20.dp)
+            )
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column {
+                    HERO_SUGGESTIONS.forEachIndexed { index, suggestion ->
+                        if (index > 0) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                        SuggestionRow(suggestion) { onSuggestionSelected(suggestion.prompt) }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun HeroCard(suggestion: HeroSuggestion, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-        modifier = Modifier.clickable(onClick = onClick)
+private fun SuggestionRow(suggestion: HeroSuggestion, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Box(
-                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(suggestion.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-            }
-            Text(
-                suggestion.title, style = MaterialTheme.typography.bodyMedium,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp)
-            )
-            Text(
-                suggestion.subtitle, style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp)
-            )
+        Icon(suggestion.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Column(Modifier.padding(start = 14.dp)) {
+            Text(suggestion.title, style = MaterialTheme.typography.titleSmall)
+            Text(suggestion.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+
+@Composable
+private fun AttachOption(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 14.dp).testTag("attach-option-$title"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.padding(start = 16.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -125,7 +125,7 @@ fun groupTurns(messages: List<UiChatMessage>): List<ChatTurn> {
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun UserBubble(text: String, modifier: Modifier = Modifier, onEdit: (() -> Unit)? = null, showEditButton: Boolean = false) {
+fun UserBubble(text: String, modifier: Modifier = Modifier, onEdit: (() -> Unit)? = null, showEditButton: Boolean = false, attachments: List<com.nexusforge.studio.data.ImageAttachment> = emptyList(), files: List<com.nexusforge.studio.data.FileAttachment> = emptyList()) {
     val hasCode = remember(text) { containsCodeFence(text) }
     // Long messages (pasted logs, whole files) start collapsed to a short preview, like Gemini; a chevron opens them.
     val isLong = remember(text) { text.length > 360 || text.count { it == '\n' } >= 7 }
@@ -150,8 +150,12 @@ fun UserBubble(text: String, modifier: Modifier = Modifier, onEdit: (() -> Unit)
                         .combinedClickable(onClick = { if (isLong) expanded = !expanded }, onLongClick = { menuOpen = true })
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    Column {
-                        if (isLong && !expanded) {
+                    Column(verticalArrangement = Arrangement.spacedBy(if ((attachments.isNotEmpty() || files.isNotEmpty()) && text.isNotBlank()) 8.dp else 0.dp)) {
+                        SentImageStrip(attachments)
+                        SentFileChips(files)
+                        if (text.isBlank()) {
+                            // picture-only message: nothing to print
+                        } else if (isLong && !expanded) {
                             Text(
                                 text.trim(), style = MaterialTheme.typography.bodyLarge, maxLines = 4, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.fillMaxWidth()
@@ -162,7 +166,7 @@ fun UserBubble(text: String, modifier: Modifier = Modifier, onEdit: (() -> Unit)
                         if (isLong) {
                             Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    if (expanded) "${text.length} characters" else text.lines().size.let { n -> "$n ${if (n == 1) "line" else "lines"} · ${text.length} characters" },
+                                    if (expanded) "${text.length} characters" else "${text.lines().size} lines · ${text.length} characters",
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -283,7 +287,7 @@ fun AssistantTurn(
                 val textColor = if (isComment) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
                 else MaterialTheme.colorScheme.onSurface
                 CompositionLocalProvider(LocalContentColor provides textColor) {
-                    MarkdownText(m.text, isStreaming = m.isStreaming)
+                    MarkdownText(m.text, isStreaming = m.isStreaming, messageId = m.id)
                 }
             }
             for (chip in m.toolChips) {
@@ -328,15 +332,7 @@ private fun FlushQuiet(run: MutableList<ToolChip>) {
 @Composable
 private fun AssistantHeader(isActive: Boolean, modelLabel: String?, progress: String?) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
-            Modifier
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(12.dp))
-        }
+        SparkMark(size = 20.dp, animated = isActive)
         Text("Nexus", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         if (!modelLabel.isNullOrBlank()) {
             Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)) {

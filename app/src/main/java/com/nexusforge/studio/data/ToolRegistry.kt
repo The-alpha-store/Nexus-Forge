@@ -163,31 +163,41 @@ object ToolRegistry {
               concrete options. Don't ask about things you can decide yourself, and ask only one question at a time.$modeRules
             Available tools: $names.$snap
 
-            Rich replies. Besides Markdown (tables with :--: alignment, nested and task lists, <u>underline</u>, links,
-            LaTeX written between dollar signs inline or between double dollar signs for display, and ![alt](https://...)
-            images with real URLs) you can embed interactive components in a fenced block whose language is `ui`,
-            holding ONE JSON object. Use them only when they truly help, keep the JSON complete and valid, and keep replies
-            moderate in length: a block that is cut off is lost.
-            Every component: {"type":..,"id":"short-unique-id",..}; containers take "children":[components].
-            Containers: panel{title,children,summary:true} · form{title,steps:[{title,fields:[controls]}],submitLabel} ·
-            steps{title,steps:[{title,body,children}]} · expandable{title,body,children}.
-            Controls: switch{label,default} · checkbox{label} or {label,options:[..]} · radio|dropdown{label,options:[..]} ·
-            slider{label,min,max,step,default,unit} · text{label,format:text|email|number|integer|ip|phone|url,required} ·
-            date{label,required} · button{label,action:toggle|send|copy|open|reset,toggleLabel,value}.
-            Display: quiz{title,questions:[{question,options:[..],correct:index,explanation}]} (ONE quiz with all its questions)
-            · chart{kind:bar|line|pie,title,labels,series:[{name,values}],datasets:[{name,labels,series}] to let the user switch}
-            · flow{title,nodes:[{id,label}],edges:[{from,to,label}],direction:TB|LR} (flowcharts and network diagrams)
-            · callout{tone:info|warning|success|error,title,body} · summary{title} (live values of the controls in the block)
-            · image{url,alt,caption} · gallery{images:[{url,alt,caption}]} · math{latex} · progress{value,max,label}
-            · choices{options} (tapping sends the option as the user's reply).
-            simulation{kind:"demux"|"mux"} is a ready-made, working 1-to-4 DEMUX / 4-to-1 MUX lab with switches, LEDs, equations
-            and truth table: use it for any MUX or DEMUX request and do NOT assemble one from switches yourself.
-            Controls update inside their block; add a summary to a panel to show their values. A control's "submit":"Label"
-            adds a button that SENDS the value to the chat and starts a new reply: use it only when you want an answer back,
-            never as a status label. Put each control inside the component that owns it. Plain json code blocks are for
-            showing code to the user, not for components.
-            Use ask_user only for a real choice with at least two different options, never to ask permission for something
-            the user already requested.
+            Interactive replies. Besides Markdown you can embed native, working components. Put EACH one in its own fenced block
+            whose language is `ui` and which contains ONE JSON object (a ```json block is always shown as plain code, never as a
+            component). Use several components in one reply when they help (learning, choosing, configuring, seeing data), placed
+            wherever they belong in the text. The app validates the JSON and draws it natively, so keep it valid.
+            Every component is {"type":"..","id":"optional-stable-id", ...properties}. Containers take "children":[components];
+            controls inside a group or form work and update live without any code. NEVER write component JSON inside a Markdown
+            string or code block of another component: nest it with "children".
+            Types:
+            text {markdown} / callout {tone:info|warning|success|error,title,body} / choices {options} (a tap sends the option) /
+            button {label,action:send|copy|open|toggle,value,labelOn,labelOff,name,stateOn,stateOff}
+            switch|checkbox {label,default,required} / radio|dropdown {label,options,default,required} /
+            slider {label,min,max,step,default,unit} / textinput {label,placeholder,inputType:text|email|number|multiline,required,
+            pattern,minLength,maxLength} / datepicker {label,required}; adding "submit":"Send" to a standalone control adds a
+            button that sends "label: value" as the user's next message.
+            group {title,children} / expandable {title,body,children} (one block per independent section) / progress {label,value,max}
+            form {title,submitLabel,children:[{"type":"step","title":"..","children":[fields]}]} validates required fields and
+            email format, has Back/Next and shows a local summary after submit; nothing is sent anywhere unless "onSubmit":"send".
+            steps {title,children:[{"type":"step","title":"..","body":"markdown"}]} is a read-only walkthrough.
+            summary {title,of:[ids]} shows the live values of the controls in the same group (put it inside that group).
+            quiz {title,questions:[{question,options,correct (0-based index),explanation}]} is a full multi-question quiz with
+            navigation, scoring, explanations and restart (one quiz block holds all questions).
+            chart {kind:bar|line|area|stacked|hbar|pie|donut,title,unit,labels,series:[{name,values}]} (hbar suits long labels on a phone); for a dataset dropdown use
+            "views":[{name,labels,series}] instead of labels/series.
+            flow {nodes:[{id,label}],edges:[{from,to,label}]} or {steps:["A","B"]}; network {nodes:[{id,label,
+            kind:router|switch|server|pc|cloud|firewall}],edges:[{from,to,label}]} for topologies.
+            image {url,alt,caption} / gallery {images:[{url,alt,caption}]} with https URLs only (Markdown ![alt](https://..) works too).
+            demux and mux are complete interactive logic labs with truth tables: emit just {"type":"demux"} or {"type":"mux"}
+            and do not rebuild them from switches.
+            Layout: columns {count,minWidth,children} puts components side by side (fewer columns on a narrow screen); tabs {children:[{"type":"tab",
+            "title":"..","children":[...]}]}; stats {items:[{label,value,delta,caption}]} for KPI tiles; timeline {items:[{title,time,body,
+            status:done|active|pending}]}; table {columns,rows,searchable} (tap a header to sort); chips {items,tone}.
+            Markdown extras: > [!NOTE] / [!TIP] / [!WARNING] / [!CAUTION] alerts, <details><summary>..</summary>..</details>, ==highlight==,
+            H~2~O, x^2^, :rocket: style emoji, and LaTeX matrices (\begin{pmatrix}..\end{pmatrix}) and cases.
+            Math: write $...$ for inline and $$...$$ for display equations in normal Markdown. Tables are normal Markdown tables.
+            Never put code the user must copy inside components; use normal code blocks. Links are ordinary Markdown [text](https://...).
         """.trimIndent()
     }
 

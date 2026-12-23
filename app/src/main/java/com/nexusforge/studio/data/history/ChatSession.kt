@@ -1,6 +1,8 @@
 package com.nexusforge.studio.data.history
 
 import com.nexusforge.studio.data.ChatMessage
+import com.nexusforge.studio.data.FileAttachment
+import com.nexusforge.studio.data.ImageAttachment
 import kotlinx.serialization.Serializable
 
 /** One rendered turn, kept simple enough to redraw a session instantly on resume. */
@@ -13,7 +15,9 @@ data class PersistedMessage(
     val toolChips: List<PersistedToolChip> = emptyList(),
     val errorMessage: String? = null,
     val modelLabel: String? = null,
-    val timestamp: Long? = null
+    val timestamp: Long? = null,
+    val attachments: List<ImageAttachment> = emptyList(),
+    val files: List<FileAttachment> = emptyList()
 )
 
 /** A tool call as shown in the chat, including the code it wrote, so history reopens identically. */

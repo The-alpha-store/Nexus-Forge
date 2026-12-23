@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ExpandMore
@@ -59,24 +60,28 @@ fun ChatInputBar(
     onPickModel: () -> Unit,
     contextTokens: Int,
     onMention: () -> Unit,
+    /** Opens the picture picker; the button is hidden when null. */
+    onAttach: (() -> Unit)? = null,
+    /** True when pictures are waiting, so a message with no text can still be sent. */
+    hasAttachments: Boolean = false,
     modifier: Modifier = Modifier,
     topStrip: @Composable () -> Unit = {}
 ) {
-    val canSend = !isRunning && value.text.isNotBlank()
+    val canSend = !isRunning && (value.text.isNotBlank() || hasAttachments)
     Column(modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 8.dp)) {
         topStrip()
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-            shadowElevation = 3.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
                 Box(Modifier.fillMaxWidth().heightIn(min = 40.dp, max = 168.dp)) {
                     if (value.text.isEmpty()) {
                         Text(
-                            if (isRunning) "Nexus is working…" else "Ask Nexus · @ files · / commands",
+                            if (isRunning) "Nexus is working…" else "Describe a change. @ for files, / for commands",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
@@ -96,6 +101,7 @@ fun ChatInputBar(
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (onAttach != null) BarChip(Icons.Default.AddPhotoAlternate, "", highlighted = hasAttachments, onClick = onAttach)
                         BarChip(Icons.Default.AlternateEmail, "", highlighted = false, onClick = onMention)
                         ModeChip(mode, onMode)
                         ModelPill(modelLabel, modelReady, onPickModel)
@@ -140,8 +146,7 @@ private fun ContextRing(tokens: Int) {
 @Composable
 private fun SendButton(canSend: Boolean, isRunning: Boolean, onSend: () -> Unit, onStop: () -> Unit) {
     val active = canSend || isRunning
-    val brush = if (active) Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))
-    else SolidColor(MaterialTheme.colorScheme.surfaceVariant)
+    val brush = SolidColor(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
     Box(
         Modifier.size(36.dp).clip(CircleShape).background(brush).clickable(enabled = active) { if (isRunning) onStop() else onSend() },
         contentAlignment = Alignment.Center

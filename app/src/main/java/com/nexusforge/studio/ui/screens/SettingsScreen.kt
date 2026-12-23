@@ -1,5 +1,6 @@
 package com.nexusforge.studio.ui.screens
 
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,6 +79,7 @@ fun SettingsScreen(
     onSaveGeneration: (Float, Int) -> Unit,
     onOpenProjectPicker: () -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetPalette: (String) -> Unit,
     onSelectModel: (providerId: String, modelId: String) -> Unit,
     onAddProvider: () -> Unit,
     onEditProvider: (AiProvider) -> Unit,
@@ -118,6 +120,12 @@ fun SettingsScreen(
         item { Section("Appearance") }
         item {
             Group {
+                Segmented(
+                    options = com.nexusforge.studio.ui.theme.PaletteId.entries.map { it.label to it.key },
+                    selected = settings.palette, onSelect = onSetPalette,
+                    icons = List(3) { Icons.Default.Palette },
+                    modifier = Modifier.padding(10.dp)
+                )
                 Segmented(
                     options = listOf("System" to ThemeMode.SYSTEM, "Light" to ThemeMode.LIGHT, "Dark" to ThemeMode.DARK),
                     selected = settings.themeMode, onSelect = onSetThemeMode,

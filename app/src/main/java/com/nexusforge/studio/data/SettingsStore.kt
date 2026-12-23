@@ -15,6 +15,7 @@ data class AppSettings(
     val temperature: Float,
     val maxOutputTokens: Int,
     val themeMode: ThemeMode,
+    val palette: String = "claude",
     /** Which Project (see ProjectStore) to reopen on cold start — not a workspace itself. */
     val lastActiveProjectId: String?,
     /** Which saved ProviderProfile to reopen on cold start. */
@@ -42,6 +43,7 @@ class SettingsStore(private val context: Context) {
         val zipEnabled = booleanPreferencesKey("zip_enabled")
         val temperature = stringPreferencesKey("temperature")
         val maxTokens = stringPreferencesKey("max_tokens")
+        val palette = stringPreferencesKey("palette")
         val themeMode = stringPreferencesKey("theme_mode") // "system" | "light" | "dark"
         val lastActiveProjectId = stringPreferencesKey("last_active_project_id")
         val lastActiveProviderProfileId = stringPreferencesKey("last_active_provider_profile_id")
@@ -59,6 +61,7 @@ class SettingsStore(private val context: Context) {
             ),
             temperature = prefs[Keys.temperature]?.toFloatOrNull() ?: 0.2f,
             maxOutputTokens = prefs[Keys.maxTokens]?.toIntOrNull() ?: 16384,
+            palette = prefs[Keys.palette] ?: "claude",
             themeMode = when (prefs[Keys.themeMode]) {
                 "light" -> ThemeMode.LIGHT
                 "dark" -> ThemeMode.DARK
@@ -71,6 +74,10 @@ class SettingsStore(private val context: Context) {
             thinkingLevel = prefs[Keys.thinkingLevel] ?: "auto",
             agentMode = AgentMode.from(prefs[Keys.agentMode])
         )
+    }
+
+    suspend fun savePalette(key: String) {
+        context.settingsDataStore.edit { it[Keys.palette] = key }
     }
 
     suspend fun saveThemeMode(mode: ThemeMode) {
