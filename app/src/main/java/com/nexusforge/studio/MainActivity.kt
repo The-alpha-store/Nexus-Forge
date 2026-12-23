@@ -1,5 +1,8 @@
 package com.nexusforge.studio
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.filled.MoreVert
 import android.app.Activity
 import android.os.Bundle
@@ -311,7 +314,10 @@ private fun NexusForgeAppBody(viewModel: AppViewModel) {
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                        IconButton(
+                            onClick = { scope.launch { drawerState.open() } },
+                            modifier = Modifier.padding(horizontal = 8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
                             Icon(Icons.Default.Menu, contentDescription = "Chat history")
                         }
                     },
@@ -355,16 +361,14 @@ private fun NexusForgeAppBody(viewModel: AppViewModel) {
                 )
             },
             bottomBar = {
-                if (!isWide) {
+                if (!isWide && WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
                     Column {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                         NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
                             tabs.filter { it.first != AppTab.HISTORY && it.first != AppTab.SETTINGS }.forEach { (tab, icon) ->
                                 NavigationBarItem(
                                     selected = state.currentTab == tab,
                                     onClick = { viewModel.selectTab(tab) },
                                     icon = { Icon(icon, contentDescription = tab.label) },
-                                    label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
                                     colors = NavigationBarItemDefaults.colors(
                                         indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                                         selectedIconColor = MaterialTheme.colorScheme.primary,

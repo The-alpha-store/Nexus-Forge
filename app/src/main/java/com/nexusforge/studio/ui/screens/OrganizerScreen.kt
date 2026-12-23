@@ -1,5 +1,7 @@
 package com.nexusforge.studio.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -149,9 +151,16 @@ fun OrganizerScreen(state: AppUiState, actions: OrganizerActions) {
 
     Column(Modifier.fillMaxSize()) {
         ProjectSelector(project, state.projects, state.analyzing, actions)
-        TabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             listOf("Overview", "Reorganize", "Cleanup", "Import").forEachIndexed { i, label ->
-                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label) })
+                Surface(
+                    onClick = { tab = i }, shape = RoundedCornerShape(50),
+                    color = if (tab == i) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (tab == i) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant
+                ) { Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) }
             }
         }
         when (tab) {
@@ -172,15 +181,15 @@ private fun ProjectSelector(project: Project, projects: List<Project>, analyzing
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             Surface(
-                shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                 modifier = Modifier.fillMaxWidth().clickable { open = true }
             ) {
                 Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ProjectKindBadge(kind, size = 36.dp)
                     Column(Modifier.weight(1f)) {
                         Text(project.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("Organizing · ${kind.label}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(kind.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Icon(Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -266,7 +275,7 @@ private fun HealthRing(score: Int, size: Dp) {
 private fun HealthCard(analysis: ProjectAnalysis, state: AppUiState, actions: OrganizerActions) {
     val score = analysis.healthScore
     val fixable = analysis.fixableIssues.size
-    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 HealthRing(score, 92.dp)
@@ -326,7 +335,7 @@ private fun compact(n: Int) = if (n >= 10_000) "${"%.1f".format(n / 1000f)}k" el
 
 @Composable
 private fun Tile(value: String, label: String, modifier: Modifier) {
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = modifier) {
+    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)), modifier = modifier) {
         Column(Modifier.padding(12.dp)) {
             Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -340,7 +349,7 @@ private val LANG_COLORS = listOf(Color(0xFFA78BFA), Color(0xFF60A5FA), Color(0xF
 private fun LanguageCard(analysis: ProjectAnalysis) {
     val langs = analysis.metrics.languages.take(6)
     val total = langs.sumOf { it.lines }.coerceAtLeast(1)
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Languages", style = MaterialTheme.typography.titleMedium)
             Row(Modifier.fillMaxWidth().height(10.dp).background(MaterialTheme.colorScheme.outline, CircleShape)) {
@@ -361,7 +370,7 @@ private fun LanguageCard(analysis: ProjectAnalysis) {
 
 @Composable
 private fun LargestFilesCard(analysis: ProjectAnalysis) {
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Largest files", style = MaterialTheme.typography.titleMedium)
             for (f in analysis.metrics.largest) {
@@ -377,7 +386,7 @@ private fun LargestFilesCard(analysis: ProjectAnalysis) {
 @Composable
 private fun IssueCard(issue: StructureIssue) {
     val tint = if (issue.severity == Severity.WARNING) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(if (issue.severity == Severity.WARNING) Icons.Default.Warning else Icons.Default.Info, null, tint = tint, modifier = Modifier.padding(top = 2.dp).size(18.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -457,7 +466,7 @@ private fun StageTracker(messages: List<UiChatMessage>, running: Boolean, status
     val finished = !running && stage == Stage.EXECUTE
     val primary = MaterialTheme.colorScheme.primary
 
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 for ((i, st) in Stage.entries.withIndex()) {
@@ -599,7 +608,7 @@ private fun ImportTab(state: AppUiState, project: Project, actions: OrganizerAct
                 }
             }
             item {
-                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Import into", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(Modifier.fillMaxWidth().clickable { toNew = false }, verticalAlignment = Alignment.CenterVertically) {
@@ -674,7 +683,7 @@ private fun ImportFileRow(index: Int, file: ImportFile, actions: OrganizerAction
     var preview by remember(index) { mutableStateOf(false) }
     val lineCount = remember(file.content) { file.content.count { it == '\n' } + 1 }
     Surface(
-        shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, if (file.include) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
         modifier = Modifier.fillMaxWidth()
     ) {

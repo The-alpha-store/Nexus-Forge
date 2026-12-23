@@ -1,5 +1,9 @@
 package com.nexusforge.studio.ui.components
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -71,61 +75,76 @@ fun ChatInputBar(
     val canSend = !isRunning && (value.text.isNotBlank() || hasAttachments)
     Column(modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 8.dp)) {
         topStrip()
+        // One quiet line at rest; opens to two rows once you start typing, like Claude's composer.
+        var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        val expanded = focused || value.text.isNotEmpty() || hasAttachments
         Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(30.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-            shadowElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(Modifier.padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
-                Box(Modifier.fillMaxWidth().heightIn(min = 40.dp, max = 168.dp)) {
-                    if (value.text.isEmpty()) {
-                        Text(
-                            if (isRunning) "Nexus is working…" else "Type a message",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            Column(Modifier.padding(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!expanded && onAttach != null) PlusButton(onAttach)
+                    Box(Modifier.weight(1f).padding(horizontal = 12.dp).heightIn(min = 40.dp, max = 168.dp), contentAlignment = Alignment.CenterStart) {
+                        if (value.text.isEmpty()) {
+                            Text(
+                                if (isRunning) "Nexus is working…" else "Ask Nexus",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        BasicTextField(
+                            value = value,
+                            onValueChange = onValueChange,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            maxLines = 8,
+                            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
                         )
                     }
-                    BasicTextField(
-                        value = value,
-                        onValueChange = onValueChange,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        maxLines = 8,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    if (!expanded) SendButton(canSend, isRunning, onSend, onStop)
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ThinkChip(thinking, onThinking)
-                        ModeChip(mode, onMode)
-                        ModelPill(modelLabel, modelReady, onPickModel)
+                if (expanded) {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (onAttach != null) PlusButton(onAttach)
+                        Box(Modifier.weight(1f).padding(horizontal = 8.dp)) { ModelPill(modelLabel, thinking, modelReady, onPickModel) }
+                        if (contextTokens > 0) ContextRing(contextTokens)
+                        SendButton(canSend, isRunning, onSend, onStop)
                     }
-                    if (contextTokens > 0) ContextRing(contextTokens)
-                    if (onAttach != null) {
-                        androidx.compose.material3.IconButton(onClick = onAttach) {
-                            androidx.compose.material3.Icon(Icons.Default.AddCircleOutline, contentDescription = "Attach")
-                        }
-                    }
-                    SendButton(canSend, isRunning, onSend, onStop)
                 }
             }
         }
     }
 }
 
+/** Agent mode and thinking level, shown in the + sheet so the composer stays clean. */
 @Composable
-private fun ModelPill(label: String, ready: Boolean, onClick: () -> Unit) {
-    Surface(shape = RoundedCornerShape(14.dp), color = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.clickable(onClick = onClick)) {
-        Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background(if (ready) SuccessGreen else MaterialTheme.colorScheme.error))
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            Icon(Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+fun RunOptions(mode: AgentMode, onMode: (AgentMode) -> Unit, thinking: String, onThinking: (String) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        ThinkChip(thinking, onThinking)
+        ModeChip(mode, onMode)
+    }
+}
+
+@Composable
+private fun PlusButton(onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Icon(Icons.Default.Add, contentDescription = "Attach and options") }
+}
+
+@Composable
+private fun ModelPill(label: String, thinking: String, ready: Boolean, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!ready) Box(Modifier.size(7.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error))
+            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(thinking.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }
@@ -152,7 +171,7 @@ private fun SendButton(canSend: Boolean, isRunning: Boolean, onSend: () -> Unit,
     val active = canSend || isRunning
     val brush = SolidColor(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
     Box(
-        Modifier.size(36.dp).clip(CircleShape).background(brush).clickable(enabled = active) { if (isRunning) onStop() else onSend() },
+        Modifier.size(40.dp).clip(CircleShape).background(brush).clickable(enabled = active) { if (isRunning) onStop() else onSend() },
         contentAlignment = Alignment.Center
     ) {
         Icon(

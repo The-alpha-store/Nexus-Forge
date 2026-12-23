@@ -173,6 +173,11 @@ fun ChatScreen(
                     filePicker.launch(arrayOf("*/*"))
                 }
             }
+            com.nexusforge.studio.ui.components.RunOptions(
+                state.settings?.agentMode ?: AgentMode.AUTO, onSetMode,
+                state.settings?.thinkingLevel ?: "auto", onSetThinking,
+                Modifier.padding(start = 16.dp, top = 16.dp)
+            )
             androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp))
         }
     }
@@ -337,8 +342,6 @@ fun ChatScreen(
             MentionPopup(query = mention.query, results = mentionResults, onPick = ::pickMention)
         } else if (slash.isNotEmpty()) {
             SlashRow(slash) { cmd -> draft = TextFieldValue(cmd.prompt, TextRange(cmd.prompt.length)) }
-        } else if (state.messages.isEmpty() && !state.isAgentRunning) {
-            QuickChipsRow(onPick = { draft = TextFieldValue(it, TextRange(it.length)) })
         }
 
         ChatInputBar(
@@ -482,8 +485,13 @@ private fun AttachTile(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 @Composable
 private fun EmptyChatHint(modifier: Modifier = Modifier, projectName: String?, modelLabel: String?, onSuggestionSelected: (String) -> Unit) {
     Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        com.nexusforge.studio.ui.components.NexusMark(size = 48.dp)
-        Text("Whenever you're ready", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 20.dp))
+        com.nexusforge.studio.ui.components.SparkMark(size = 56.dp, animated = false)
+        Text(
+            com.nexusforge.studio.ui.theme.Greeting.forHour(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)),
+            style = MaterialTheme.typography.headlineSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(top = 24.dp)
+        )
     }
 }
 
