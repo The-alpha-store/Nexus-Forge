@@ -1,5 +1,6 @@
 package com.nexusforge.studio.ui.components
 
+import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,7 +82,7 @@ fun ChatInputBar(
                 Box(Modifier.fillMaxWidth().heightIn(min = 40.dp, max = 168.dp)) {
                     if (value.text.isEmpty()) {
                         Text(
-                            if (isRunning) "Nexus is working…" else "Describe a change. @ for files, / for commands",
+                            if (isRunning) "Nexus is working…" else "Type a message",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
@@ -101,13 +102,16 @@ fun ChatInputBar(
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (onAttach != null) BarChip(Icons.Default.AddPhotoAlternate, "", highlighted = hasAttachments, onClick = onAttach)
-                        BarChip(Icons.Default.AlternateEmail, "", highlighted = false, onClick = onMention)
+                        ThinkChip(thinking, onThinking)
                         ModeChip(mode, onMode)
                         ModelPill(modelLabel, modelReady, onPickModel)
-                        ThinkChip(thinking, onThinking)
                     }
                     if (contextTokens > 0) ContextRing(contextTokens)
+                    if (onAttach != null) {
+                        androidx.compose.material3.IconButton(onClick = onAttach) {
+                            androidx.compose.material3.Icon(Icons.Default.AddCircleOutline, contentDescription = "Attach")
+                        }
+                    }
                     SendButton(canSend, isRunning, onSend, onStop)
                 }
             }

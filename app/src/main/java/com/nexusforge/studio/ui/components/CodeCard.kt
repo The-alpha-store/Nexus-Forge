@@ -72,7 +72,7 @@ import com.nexusforge.studio.ui.theme.SuccessGreen
 import kotlinx.coroutines.delay
 
 /** While code is being written we only show this many of the newest lines, like Claude does. */
-private const val LIVE_LINES = 5
+private const val LIVE_LINES = 18
 
 /** A finished block longer than this is previewed (first lines) and can be expanded. */
 private const val PREVIEW_LINES = 8
@@ -357,11 +357,27 @@ private fun DiffBody(rows: List<com.nexusforge.studio.data.core.DiffLine>, palet
     }
 }
 
-/** Fixed-height window on the newest few lines while the model is writing. */
+/** Reveals [target] a little per frame, so providers that send big chunks still look like typing. */
+@Composable
+private fun rememberTyped(target: String): String {
+    val latest by androidx.compose.runtime.rememberUpdatedState(target)
+    var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            val behind = latest.length - shown
+            if (behind != 0) shown += if (behind < 0) behind else maxOf(minOf(behind, 12), behind / 8)
+            kotlinx.coroutines.delay(32)
+        }
+    }
+    return target.take(shown)
+}
+
+/** Fixed-height window on the newest lines while the model is writing. */
 @Composable
 private fun LiveTail(code: String, language: String?, palette: CodePalette) {
     val lineHeightDp = with(LocalDensity.current) { CODE_LINE_HEIGHT.toDp() }
-    val tail = remember(code) { newestLines(code, LIVE_LINES) }
+    val typed = rememberTyped(code)
+    val tail = remember(typed) { newestLines(typed, LIVE_LINES) }
     val annotated = remember(tail.text, language, palette) { highlightCode(tail.text, language, palette) }
     val gutter = remember(tail.firstLineNumber, tail.lineCount) {
         (tail.firstLineNumber until tail.firstLineNumber + tail.lineCount).joinToString("\n")

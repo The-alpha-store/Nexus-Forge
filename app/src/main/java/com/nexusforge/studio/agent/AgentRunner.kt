@@ -239,8 +239,13 @@ class AgentRunner(
                             val now = System.currentTimeMillis()
                             if (now - lastPublish >= PUBLISH_INTERVAL_MS) {
                                 lastPublish = now
-                                if (textChanged) publishText()
-                                if (!delta.toolCalls.isNullOrEmpty()) { publishChips(true); ch.status("Running…") }
+                                publishText()
+                                if (calls.isNotEmpty()) {
+                                    publishChips(true)
+                                    val current = calls.entries.maxByOrNull { it.key }?.value
+                                    val target = current?.let { PartialJson.string(it.arguments.toString(), "path") }
+                                    ch.status(if (target != null) "Working on ${target.substringAfterLast('/')}…" else "Preparing changes…")
+                                }
                             }
                         }
                     } catch (e: CancellationException) {

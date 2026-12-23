@@ -329,11 +329,22 @@ private fun FlushQuiet(run: MutableList<ToolChip>) {
     run.clear()
 }
 
+/** A running clock, so a slow model never looks like a frozen app. */
+@Composable
+private fun ElapsedSeconds() {
+    var seconds by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) { kotlinx.coroutines.delay(1000); seconds++ }
+    }
+    Text("${seconds}s", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 @Composable
 private fun AssistantHeader(isActive: Boolean, modelLabel: String?, progress: String?) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SparkMark(size = 20.dp, animated = isActive)
         Text("Nexus", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        if (isActive) ElapsedSeconds()
         if (!modelLabel.isNullOrBlank()) {
             Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)) {
                 Text(

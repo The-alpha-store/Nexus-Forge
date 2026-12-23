@@ -93,7 +93,7 @@ private fun WriteFileCard(chip: ToolChip, modifier: Modifier) {
         isError = chip.status == ToolStatus.ERROR,
         errorText = chip.detail,
         showShare = false, // already saved in the project
-        collapseWhenDone = true, // live progress while writing, then just the header row
+        collapseWhenDone = true, // live while writing, then folds to its header; tap to reopen
         badge = if (chip.status == ToolStatus.DONE) chip.detail else null,
         before = chip.before.takeIf { chip.status == ToolStatus.DONE },
         modifier = modifier

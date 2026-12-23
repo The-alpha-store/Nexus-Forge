@@ -145,15 +145,32 @@ fun ChatScreen(
     val imagePicker = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(com.nexusforge.studio.attachments.ImageRules.MAX_IMAGES)
     ) { uris -> onAttachImages(uris) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var cameraUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    val camera = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.TakePicture()
+    ) { taken -> if (taken) onAttachImages(listOf(android.net.Uri.parse(cameraUri))) }
     if (showAttachSheet) {
         androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showAttachSheet = false }) {
-            AttachOption(androidx.compose.material.icons.Icons.Default.AddPhotoAlternate, "Photos", "Pictures the model can look at") {
-                showAttachSheet = false
-                imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }
-            AttachOption(androidx.compose.material.icons.Icons.Default.AttachFile, "Files & ZIP", "Code, XML, Gradle, text — or a .zip opened as a project") {
-                showAttachSheet = false
-                filePicker.launch(arrayOf("*/*"))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AttachTile(androidx.compose.material.icons.Icons.Default.PhotoCamera, "Camera", Modifier.weight(1f)) {
+                    showAttachSheet = false
+                    runCatching {
+                        val file = java.io.File(context.cacheDir, "snippets/camera_${System.currentTimeMillis()}.jpg")
+                        file.parentFile?.mkdirs()
+                        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                        cameraUri = uri.toString()
+                        camera.launch(uri)
+                    }.onFailure { android.widget.Toast.makeText(context, "Couldn't open the camera", android.widget.Toast.LENGTH_SHORT).show() }
+                }
+                AttachTile(androidx.compose.material.icons.Icons.Default.AddPhotoAlternate, "Photo", Modifier.weight(1f)) {
+                    showAttachSheet = false
+                    imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }
+                AttachTile(androidx.compose.material.icons.Icons.Default.AttachFile, "Document", Modifier.weight(1f)) {
+                    showAttachSheet = false
+                    filePicker.launch(arrayOf("*/*"))
+                }
             }
             androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp))
         }
@@ -452,48 +469,20 @@ private fun ProjectChip(name: String, isAttached: Boolean, onClick: () -> Unit) 
 }
 
 @Composable
-private fun EmptyChatHint(modifier: Modifier = Modifier, projectName: String?, modelLabel: String?, onSuggestionSelected: (String) -> Unit) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.widthIn(max = 560.dp).fillMaxWidth()
-                .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 24.dp)
-        ) {
-            com.nexusforge.studio.ui.components.NexusMark(size = 40.dp)
-            Text(com.nexusforge.studio.ui.theme.Greeting.forHour(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 16.dp))
-            Text(
-                if (projectName == null) "Pick a project above, then describe the change." else "Describe a change to $projectName.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp, bottom = 20.dp)
-            )
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column {
-                    HERO_SUGGESTIONS.forEachIndexed { index, suggestion ->
-                        if (index > 0) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                        SuggestionRow(suggestion) { onSuggestionSelected(suggestion.prompt) }
-                    }
-                }
-            }
+private fun AttachTile(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier) {
+        Column(Modifier.padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(icon, contentDescription = null)
+            Text(label, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
 
 @Composable
-private fun SuggestionRow(suggestion: HeroSuggestion, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(suggestion.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-        Column(Modifier.padding(start = 14.dp)) {
-            Text(suggestion.title, style = MaterialTheme.typography.titleSmall)
-            Text(suggestion.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+private fun EmptyChatHint(modifier: Modifier = Modifier, projectName: String?, modelLabel: String?, onSuggestionSelected: (String) -> Unit) {
+    Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        com.nexusforge.studio.ui.components.NexusMark(size = 48.dp)
+        Text("Whenever you're ready", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 20.dp))
     }
 }
 

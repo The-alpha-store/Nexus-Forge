@@ -411,6 +411,7 @@ fun MarkdownText(
                         live = live,
                         verb = if (live) "Writing" else null,
                         showShare = true,
+                        collapseWhenDone = block.code.count { it == '\n' } >= 8, // short snippets stay open
                         modifier = Modifier.padding(vertical = 4.dp)
                     )
                 }
