@@ -1,5 +1,6 @@
 package com.nexusforge.studio.ui.screens
 
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.testTag
