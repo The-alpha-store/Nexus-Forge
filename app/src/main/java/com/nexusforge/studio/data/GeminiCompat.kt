@@ -26,7 +26,8 @@ object GeminiCompat {
     /** Gemini's OpenAI endpoint lists and accepts ids as "models/gemini-…"; everything else uses the bare id. */
     fun normalizeModelId(id: String): String = id.trim().removePrefix("models/")
 
-    fun isGemini(baseUrl: String): Boolean = baseUrl.contains("generativelanguage.googleapis.com", ignoreCase = true)
+    fun isGemini(baseUrl: String): Boolean = baseUrl.contains("generativelanguage.googleapis.com", ignoreCase = true) ||
+        baseUrl.trimEnd('/').endsWith("/ai/gemini", ignoreCase = true) // Gemini through Nexus Gateway
 
     private fun isThinkingLevelModel(model: String): Boolean {
         val m = model.trim().lowercase().removePrefix("models/")
