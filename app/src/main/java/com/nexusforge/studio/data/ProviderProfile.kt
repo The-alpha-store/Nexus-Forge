@@ -15,5 +15,14 @@ data class ProviderProfile(
     val createdAt: Long,
     val lastUsedAt: Long
 ) {
-    fun toConfig(): ProviderConfig = ProviderConfig(baseUrl = baseUrl, apiKey = apiKey, model = model)
+    fun toConfig(): ProviderConfig {
+        // Nexus Gateway's combined list: ".../ai" with model "provider/name" goes to ".../ai/provider" with "name",
+        // so each provider keeps its own handling (Gemini thought signatures and the like).
+        val base = baseUrl.trim().trimEnd('/')
+        return if (base.endsWith("/ai") && '/' in model) {
+            ProviderConfig(baseUrl = "$base/${model.substringBefore('/')}", apiKey = apiKey, model = model.substringAfter('/'))
+        } else {
+            ProviderConfig(baseUrl = baseUrl, apiKey = apiKey, model = model)
+        }
+    }
 }
