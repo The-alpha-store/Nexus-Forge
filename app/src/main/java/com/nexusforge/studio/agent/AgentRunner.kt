@@ -185,13 +185,13 @@ class AgentRunner(
                 }
 
                 var request = ChatRequest(
-                    model = profile.model,
-                    messages = ProviderCompat.prepare(ch.apiMessages().toList(), profile.baseUrl, com.nexusforge.studio.attachments.VisionCache.allowsImages(profile.baseUrl, profile.model)),
+                    model = profile.toConfig().model,
+                    messages = ProviderCompat.prepare(ch.apiMessages().toList(), profile.toConfig().baseUrl, com.nexusforge.studio.attachments.VisionCache.allowsImages(profile.baseUrl, profile.model)),
                     tools = offered,
                     stream = true,
                     temperature = cfg.temperature.toDouble(),
                     maxTokens = cfg.maxOutputTokens,
-                    reasoningEffort = if (dropReasoning) null else ReasoningPolicy.effort(profile.baseUrl, profile.model, cfg.thinkingLevel)
+                    reasoningEffort = if (dropReasoning) null else ReasoningPolicy.effort(profile.toConfig().baseUrl, profile.toConfig().model, cfg.thinkingLevel)
                 )
 
                 // One model request, retried when the connection drops or the provider hiccups. Nothing has been
