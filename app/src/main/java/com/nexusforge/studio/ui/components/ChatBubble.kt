@@ -1,5 +1,6 @@
 package com.nexusforge.studio.ui.components
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -145,8 +146,7 @@ fun UserBubble(text: String, modifier: Modifier = Modifier, onEdit: (() -> Unit)
                         .widthIn(max = if (hasCode || isLong) available else available * 0.88f)
                         .then(if (hasCode || isLong) Modifier.fillMaxWidth() else Modifier)
                         .clip(shape)
-                        .background(Brush.linearGradient(listOf(primary.copy(alpha = 0.20f), primary.copy(alpha = 0.09f))))
-                        .border(1.dp, primary.copy(alpha = 0.28f), shape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .combinedClickable(onClick = { if (isLong) expanded = !expanded }, onLongClick = { menuOpen = true })
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
@@ -287,7 +287,7 @@ fun AssistantTurn(
                 val textColor = if (isComment) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
                 else MaterialTheme.colorScheme.onSurface
                 CompositionLocalProvider(LocalContentColor provides textColor) {
-                    MarkdownText(m.text, isStreaming = m.isStreaming, messageId = m.id)
+                    ReadingType { MarkdownText(m.text, isStreaming = m.isStreaming, messageId = m.id) }
                 }
             }
             for (chip in m.toolChips) {
@@ -380,6 +380,22 @@ private fun RunSummary(info: RunInfo, onUndo: () -> Unit) {
     }
 }
 
+/** Replies read like a page: serif, a little larger and looser. Code keeps its own monospace style. */
+@Composable
+private fun ReadingType(content: @Composable () -> Unit) {
+    val base = MaterialTheme.typography
+    val serif = androidx.compose.ui.text.font.FontFamily.Serif
+    MaterialTheme(
+        colorScheme = MaterialTheme.colorScheme,
+        shapes = MaterialTheme.shapes,
+        typography = base.copy(
+            bodyLarge = base.bodyLarge.copy(fontFamily = serif, fontSize = 17.sp, lineHeight = 27.sp),
+            bodyMedium = base.bodyMedium.copy(fontFamily = serif, fontSize = 16.sp, lineHeight = 25.sp)
+        ),
+        content = content
+    )
+}
+
 @Composable
 private fun ErrorCard(message: String?) {
     val clipboard = LocalClipboardManager.current
@@ -388,7 +404,7 @@ private fun ErrorCard(message: String?) {
     var showRaw by remember { mutableStateOf(false) }
     val hint = remember(message) { ErrorHints.friendly(message) }
     Surface(
-        color = ErrorRed.copy(alpha = 0.10f),
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth()
@@ -514,7 +530,7 @@ private fun ActionPill(
     val shape = RoundedCornerShape(20.dp)
     Surface(
         shape = shape,
-        color = if (emphasized) tint.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        color = if (emphasized) tint.copy(alpha = 0.12f) else Color.Transparent,
         border = if (emphasized) BorderStroke(1.dp, tint.copy(alpha = 0.45f)) else null,
         modifier = Modifier.clip(shape).clickable(onClick = onClick)
     ) {
@@ -523,8 +539,8 @@ private fun ActionPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(14.dp))
-            Text(label, style = MaterialTheme.typography.labelSmall, color = tint)
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(18.dp))
+            if (emphasized) Text(label, style = MaterialTheme.typography.labelSmall, color = tint)
         }
     }
 }

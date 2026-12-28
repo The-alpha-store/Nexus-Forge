@@ -1,5 +1,8 @@
 package com.nexusforge.studio
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.WindowInsets
@@ -266,6 +269,8 @@ private fun NexusForgeAppBody(viewModel: AppViewModel) {
         }
     ) {
         Scaffold(
+            containerColor = chromeColor(),
+            contentColor = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.imePadding(), // keeps the chat input bar (and message list) above the keyboard
             snackbarHost = {
                 SnackbarHost(snackbarHostState) { data ->
@@ -322,10 +327,14 @@ private fun NexusForgeAppBody(viewModel: AppViewModel) {
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        scrolledContainerColor = MaterialTheme.colorScheme.background
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent
                     ),
                     actions = {
+                        Row(
+                            Modifier.padding(end = 8.dp).clip(RoundedCornerShape(50))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
                         val overflow: @Composable () -> Unit = {
                             var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                             androidx.compose.foundation.layout.Box {
@@ -357,6 +366,7 @@ private fun NexusForgeAppBody(viewModel: AppViewModel) {
                             }
                         }
                         if (!isWide) overflow()
+                        }
                     }
                 )
             },
@@ -370,8 +380,8 @@ private fun NexusForgeAppBody(viewModel: AppViewModel) {
                                     onClick = { viewModel.selectTab(tab) },
                                     icon = { Icon(icon, contentDescription = tab.label) },
                                     colors = NavigationBarItemDefaults.colors(
-                                        indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        selectedIconColor = MaterialTheme.colorScheme.onSurface,
                                         selectedTextColor = MaterialTheme.colorScheme.primary,
                                         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -383,7 +393,11 @@ private fun NexusForgeAppBody(viewModel: AppViewModel) {
                 }
             }
         ) { padding ->
-            Row(Modifier.padding(padding).fillMaxSize()) {
+            Row(
+                Modifier.padding(padding).fillMaxSize()
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
                 if (isWide) {
                     NavigationRail(containerColor = MaterialTheme.colorScheme.background) {
                         tabs.forEach { (tab, icon) ->
@@ -583,4 +597,11 @@ private fun OrganizerHost(state: AppUiState, viewModel: AppViewModel) {
             confirmImport = viewModel::confirmImport
         )
     )
+}
+
+/** The bar behind the content sheet: a step darker than the page in dark mode, a step greyer in light. */
+@Composable
+private fun chromeColor(): Color {
+    val page = MaterialTheme.colorScheme.background
+    return lerp(page, Color.Black, if (page.luminance() < 0.5f) 0.45f else 0.05f)
 }

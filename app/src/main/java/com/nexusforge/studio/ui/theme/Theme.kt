@@ -37,7 +37,11 @@ fun NexusForgeTheme(themeMode: ThemeMode = ThemeMode.SYSTEM, palette: PaletteId 
     }
     MaterialTheme(
         colorScheme = scheme(palette, useDarkTheme),
-        typography = NexusTypography,
+        typography = NexusTypography, shapes = androidx.compose.material3.Shapes(
+                small = androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)),
+                medium = androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(18f)),
+                large = androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(24f))
+            ),
         content = content
     )
 }

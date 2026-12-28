@@ -13,8 +13,8 @@ android {
         applicationId = "com.nexusforge.studio"
         minSdk = 26
         targetSdk = 34
-        versionCode = 9
-        versionName = "3.5.0"
+        versionCode = 11
+        versionName = "3.7.0"
         vectorDrawables.useSupportLibrary = true
     }
 
